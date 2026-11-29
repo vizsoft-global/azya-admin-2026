@@ -24,7 +24,8 @@ import { idMapRef, takeIds } from "@/lib/id-map";
 import type { RoleScope } from "@/lib/role-scope";
 import { StoreValleyConfig } from "@/lib/store-valley/config";
 import { inventoryDocId } from "@/lib/store-valley/inventory";
-import { dict, orderLines, readJob, releaseBlock, text, withLineReady, withShipmentCancelled, type Dict, type Job, type ReleaseReason, type RetryPlan, type Shipment } from "./model";
+import { dict, lineDesigner, lineKey, orderLines, readJob, releaseBlock, text, withLineReady, withShipmentCancelled, type Dict, type Job, type ReleaseReason, type RetryPlan, type Shipment } from "./model";
+import { pickupBeingBooked, pickupStateOf, withPickupCancelled, type PickupOutcome, type PickupTarget } from "./pickup-cancel";
 import {
   RETURN_STATUS,
   bookReturnPickup,
@@ -235,6 +236,48 @@ export async function cancelShipment(orderDocId: string, shipment: Shipment) {
     const patch = snap.exists() ? withShipmentCancelled(snap.data(), shipment.trackingId) : null;
     if (patch) trx.update(ref, { ...patch, updated_at: now });
     if (shipment.deliveryDocId) trx.set(doc(db(), "delivery", shipment.deliveryDocId), { status: "cancelled", state: "cancelled", updated_at: now }, { merge: true });
+  });
+}
+
+/**
+ * Where a pickup stands at Store Valley right now. Its tracking number is
+ * either the request's own number or the number of the delivery linked to it,
+ * so both are looked up. A lookup that cannot be made counts as no answer.
+ */
+export async function pickupAtStoreValley(trackingId: string) {
+  const id = encodeURIComponent(trackingId);
+  const ask = (path: string) => storeValley({ method: "GET", path }).catch(() => null);
+  const request = await ask(`/pickup-requests/${id}`);
+  const linked = text(request?.body.delivery_order_id);
+  const delivery = await ask(`/orders/${encodeURIComponent(linked || trackingId)}`);
+  return pickupStateOf([request, delivery]);
+}
+
+/**
+ * Records a cancelled pickup from a designer. Nothing is sent to Store Valley:
+ * its service has no cancel for a pickup, so a booked one is cancelled with
+ * them directly first. The order is read again inside the write, so a pickup
+ * that was collected, cancelled or booked meanwhile is refused.
+ */
+export async function cancelPickup(orderDocId: string, target: PickupTarget, input: { outcome: PickupOutcome; reason: string }, scope: RoleScope, deliveryDocId = "") {
+  const store = db();
+  const ref = doc(store, "orders", orderDocId);
+  if ("lineKey" in target) {
+    const order = await docData(ref);
+    const line = order ? orderLines(order).find((item) => lineKey(item) === target.lineKey) : undefined;
+    if (order && line && pickupBeingBooked(await loadJobs(text(order.order_id)), lineDesigner(line))) {
+      throw new Error(tx("The server is booking this pickup right now. Wait a minute, reload the order, and cancel the pickup under Deliveries."));
+    }
+  }
+  const now = Timestamp.now();
+  const by = { uid: scope.uid, name: scope.displayName };
+  await runTransaction(store, async (trx) => {
+    const snap = await trx.get(ref);
+    if (!snap.exists()) throw new Error(tx("This order no longer exists."));
+    const result = withPickupCancelled(snap.data(), target, { ...input, by, now });
+    if ("error" in result) throw new Error(result.error);
+    trx.update(ref, { ...result.patch, updated_at: now });
+    if (deliveryDocId) trx.set(doc(store, "delivery", deliveryDocId), { status: "cancelled", state: "cancelled", cancelled_by_hand: true, cancelled_by: by.uid, cancel_reason: input.reason.trim(), updated_at: now }, { merge: true });
   });
 }
 

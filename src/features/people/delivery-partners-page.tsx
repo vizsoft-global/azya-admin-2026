@@ -205,7 +205,7 @@ function PartnerDialog({ partners, editing, onClose }: { partners: Partner[]; ed
       open
       onOpenChange={(open) => !open && onClose()}
       title={editing ? tx("Edit delivery partner") : tx("Add delivery partner")}
-      description={editing ? undefined : tx("The partner's sign-in is not set up from here: this only adds them to the list.")}
+      description={editing ? undefined : tx("This adds the partner to the list. Delivery partners do not sign in anywhere: Store Valley's own drivers make the deliveries.")}
       onSubmit={save}
       submitting={saving}
       submitLabel={editing ? tx("Save changes") : tx("Add partner")}

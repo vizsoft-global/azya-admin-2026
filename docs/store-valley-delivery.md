@@ -35,6 +35,8 @@ Staff can also do jobs 1 and 2 by hand from an order ("Request shipping") when t
 
 Only a warehouse delivery (job 1) can be cancelled from Azyaa's side, and only before the driver has picked it up. Jobs 2 to 5 can only be cancelled by contacting Store Valley.
 
+For a designer pickup (job 2) the panel helps with the paperwork. A super admin opens the order and presses **Cancel pickup**. If the item is only marked ready and no pickup is booked yet, the ready mark is taken off and that is all. If a pickup is booked, the panel asks Store Valley where it stands: once the driver has collected the item it cannot be cancelled; otherwise the admin first asks Store Valley to cancel it, ticks that they agreed, writes the reason, and chooses whether the item stays with the designer (it can be marked ready again later) or will not be shipped at all. The panel then records the cancellation on the order. It sends nothing to Store Valley.
+
 ## What was agreed with Store Valley
 
 Taken from the WhatsApp thread, 28 July to 11 September 2026.
