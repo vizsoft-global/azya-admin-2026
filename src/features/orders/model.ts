@@ -417,7 +417,7 @@ export function withLineReady(cartItems: Dict[], key: string, pickupAddress: unk
   return { items };
 }
 
-/** A super admin may cancel a warehouse delivery that is still on its way. Designer pickups are left alone: resetting one re-books it at once. */
+/** A super admin may cancel a warehouse delivery that is still on its way. A pickup from a designer has its own rules in `pickup-cancel.ts`. */
 export function canCancelShipment(scope: RoleScope, shipment: Shipment) {
   return scope.isSuperAdmin && shipment.type === "ready" && Boolean(shipment.trackingId) && !shipment.cancelled && !shipment.delivered;
 }

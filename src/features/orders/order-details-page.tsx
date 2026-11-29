@@ -52,6 +52,8 @@ import {
 } from "./model";
 import { OrdersPage } from "./orders-page";
 import { PackingSlipButton } from "./packing-slip-view";
+import { canCancelPickup, canStopPickup } from "./pickup-cancel";
+import { PickupCancelDialog } from "./pickup-cancel-dialog";
 import { Fact, LineRow, LineStateBadge, PaymentBadge, Section } from "./parts";
 import { requestGroups } from "./shipping-model";
 
@@ -84,6 +86,7 @@ function OrderView({ id }: { id: string }) {
   const jobs = useQueryRows("store_valley_delivery_jobs", { where: [["order_id", "==", orderNumber]], enabled: staff && Boolean(orderNumber) });
   const [busyLine, setBusyLine] = useState("");
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [stopLine, setStopLine] = useState<Dict | null>(null);
 
   const backLink = <BackLink />;
   if (loading) return <PageLoading label={tx("Loading the order…")} />;
@@ -171,7 +174,7 @@ function OrderView({ id }: { id: string }) {
             <Section title={tx("Deliveries")} description={tx("Requests made to Store Valley for this order.")}>
               <div className="grid gap-3 sm:grid-cols-2">
                 {list.map((shipment) => (
-                  <ShipmentCard key={shipment.trackingId || shipment.deliveryDocId} orderId={id} shipment={shipment} delivery={deliveries[shipment.deliveryDocId]} />
+                  <ShipmentCard key={shipment.trackingId || shipment.deliveryDocId} orderId={id} order={order} shipment={shipment} delivery={deliveries[shipment.deliveryDocId]} />
                 ))}
               </div>
             </Section>
@@ -183,6 +186,11 @@ function OrderView({ id }: { id: string }) {
                 {canMarkReady(scope, order, line) ? (
                   <Button size="sm" disabled={busyLine === lineKey(line)} onClick={() => void ready(line)}>
                     {tx("Mark ready for pickup")}
+                  </Button>
+                ) : null}
+                {canStopPickup(scope, order, line) ? (
+                  <Button variant="outline" size="sm" onClick={() => setStopLine(line)}>
+                    {tx("Cancel pickup…")}
                   </Button>
                 ) : null}
               </LineRow>
@@ -262,11 +270,12 @@ function OrderView({ id }: { id: string }) {
       </div>
 
       {releaseOpen ? <ReleaseDialog onClose={() => setReleaseOpen(false)} onRelease={(reason) => releaseStock(id, orderNumber, reason)} /> : null}
+      {stopLine ? <PickupCancelDialog orderId={id} target={{ lineKey: lineKey(stopLine) }} itemName={lineName(stopLine)} onClose={() => setStopLine(null)} /> : null}
     </div>
   );
 }
 
-function ShipmentCard({ orderId, shipment, delivery }: { orderId: string; shipment: Shipment; delivery?: Dict }) {
+function ShipmentCard({ orderId, order, shipment, delivery }: { orderId: string; order: Dict; shipment: Shipment; delivery?: Dict }) {
   const scope = useRoleScope();
   const confirm = useConfirm();
   const staff = !scope.isDesigner;
@@ -280,6 +289,7 @@ function ShipmentCard({ orderId, shipment, delivery }: { orderId: string; shipme
   const otp = customerShipmentOtpLabel({ pickupOtp: codeOf(shipment.otp || text(logistics?.pickup_otp), [shipment.trackingId], codes), otpVerificationStatus: otpStatus, deliveryStatus: status.toLowerCase() });
   const proof = text(delivery?.proof_photo_url) || text(logistics?.proof_photo_url);
   const steps = dicts(logistics?.time_lines);
+  const [pickupOpen, setPickupOpen] = useState(false);
 
   async function cancel() {
     const sure = await confirm({
@@ -321,6 +331,12 @@ function ShipmentCard({ orderId, shipment, delivery }: { orderId: string; shipme
           <Button variant="destructive" size="sm" onClick={() => void cancel()}>{tx("Cancel delivery")}</Button>
         </div>
       ) : null}
+      {canCancelPickup(scope, order, { ...shipment, status }) ? (
+        <div className="mt-2">
+          <Button variant="destructive" size="sm" onClick={() => setPickupOpen(true)}>{shipment.cancelled ? tx("Free the items…") : tx("Cancel pickup…")}</Button>
+        </div>
+      ) : null}
+      {pickupOpen ? <PickupCancelDialog orderId={orderId} target={{ trackingId: shipment.trackingId }} cancelledHere={shipment.cancelled} onClose={() => setPickupOpen(false)} /> : null}
     </div>
   );
 }

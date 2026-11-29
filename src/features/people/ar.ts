@@ -279,7 +279,7 @@ export const ar: Record<string, string> = {
   "{name} was added as delivery partner {number}.": "أُضيف {name} كشريك توصيل برقم {number}.",
   "The delivery partner was not saved: {reason}. Nothing was changed.": "لم يُحفظ شريك التوصيل: {reason}. لم يتغيّر شيء.",
   "Edit delivery partner": "تعديل شريك التوصيل",
-  "The partner's sign-in is not set up from here: this only adds them to the list.": "لا يُنشأ تسجيل دخول الشريك من هنا: هذا يضيفه إلى القائمة فقط.",
+  "This adds the partner to the list. Delivery partners do not sign in anywhere: Store Valley's own drivers make the deliveries.": "هذا يضيف الشريك إلى القائمة. شركاء التوصيل لا يسجّلون الدخول في أي مكان: سائقو Store Valley هم من ينفّذون عمليات التوصيل.",
   "Add partner": "إضافة الشريك",
   "Archived partners are not offered when a delivery is assigned.": "لا يُعرض الشركاء المؤرشفون عند إسناد مهمة توصيل.",
   "Enter the partner's name.": "أدخل اسم الشريك.",
