@@ -6,6 +6,7 @@ const OrdersPage = lazyPage(() => import("./orders-page").then((m) => m.OrdersPa
 const ReturnOutcomesPage = lazyPage(() => import("./returns-page").then((m) => m.ReturnOutcomesPage));
 const ReturnsPage = lazyPage(() => import("./returns-page").then((m) => m.ReturnsPage));
 const ShippingRequestPage = lazyPage(() => import("./shipping-request-page").then((m) => m.ShippingRequestPage));
+const SvTimelinePage = lazyPage(() => import("./sv-timeline-page").then((m) => m.SvTimelinePage));
 const SvCheckPage = lazyPage(() => import("./sv-check-page").then((m) => m.SvCheckPage));
 
 // The orders team owns this folder (orders, shipping, returns and refunds): add `"route-path": YourPage` entries here to put a page on a route; no shared file needs to change.
@@ -20,4 +21,5 @@ export const pages: Record<string, ComponentType> = {
   "shipping-orders": FulfilmentPage,
   "create-shipping-label": ShippingRequestPage,
   "store-valley-check": SvCheckPage,
+  "store-valley-timeline": SvTimelinePage,
 };
