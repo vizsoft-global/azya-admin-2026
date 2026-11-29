@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeOf } from "@/lib/role-scope";
-import { lineState, shipments, type Dict, type Job } from "@/features/orders/model";
-import { PICKUP_OUTCOMES, canCancelPickup, canStopPickup, pickupBeingBooked, pickupStateAt, pickupStateOf, withPickupCancelled } from "@/features/orders/pickup-cancel";
+import { lineState, shipments, withLineReady, type Dict, type Job } from "@/features/orders/model";
+import { PICKUP_OUTCOMES, canCancelPickup, canConfirmPickupCancel, canStopPickup, pickupBeingBooked, pickupStateAt, pickupStateOf, withPickupCancelled } from "@/features/orders/pickup-cancel";
 
 const staff = scopeOf({ role_unique_key: "ops", user_role: "Admin" }, "s1");
 const admin = scopeOf({ role_unique_key: "super_admin", user_role: "SuperAdmin" }, "a1");
@@ -20,19 +20,36 @@ const linesOf = (patch: Dict) => patch["order_items.cart_items"] as Dict[];
 const pickupOf = (line: Dict) => line.product_pickup_info as Dict;
 
 describe("who may cancel a pickup from a designer", () => {
-  const pickup = shipments(order([booked("T1")], { delivery_info_list: [entry("T1")] }))[0];
+  const held = order([booked("T1")], { delivery_info_list: [entry("T1")] });
+  const pickup = shipments(held)[0];
   it("lets only a super admin cancel a booked pickup that is still open", () => {
-    expect(canCancelPickup(admin, pickup)).toBe(true);
-    expect(canCancelPickup(staff, pickup)).toBe(false);
-    expect(canCancelPickup(dana, pickup)).toBe(false);
-    expect(canCancelPickup(admin, { ...pickup, type: "ready" })).toBe(false);
-    expect(canCancelPickup(admin, { ...pickup, trackingId: "" })).toBe(false);
-    expect(canCancelPickup(admin, { ...pickup, cancelled: true })).toBe(false);
-    expect(canCancelPickup(admin, { ...pickup, delivered: true })).toBe(false);
+    expect(canCancelPickup(admin, held, pickup)).toBe(true);
+    expect(canCancelPickup(staff, held, pickup)).toBe(false);
+    expect(canCancelPickup(dana, held, pickup)).toBe(false);
+    expect(canCancelPickup(admin, held, { ...pickup, type: "ready" })).toBe(false);
+    expect(canCancelPickup(admin, held, { ...pickup, trackingId: "" })).toBe(false);
+    expect(canCancelPickup(admin, held, { ...pickup, delivered: true })).toBe(false);
+  });
+  it("still offers it when Store Valley cancelled first and an item is left holding the pickup", () => {
+    expect(canCancelPickup(admin, held, { ...pickup, cancelled: true })).toBe(true);
+    expect(canCancelPickup(admin, order([customLine()], { delivery_info_list: [entry("T1", { status: "cancelled" })] }), { ...pickup, cancelled: true })).toBe(false);
   });
   it("refuses once the driver has collected the items", () => {
-    for (const status of ["pickup_completed", "out_for_delivery", "outForDelivery", "verification_passed"]) expect(canCancelPickup(admin, { ...pickup, status })).toBe(false);
-    for (const status of ["REQUESTED", "request_created", "pickup_scheduled", "order_assigned"]) expect(canCancelPickup(admin, { ...pickup, status })).toBe(true);
+    for (const status of ["pickup_completed", "out_for_delivery", "outForDelivery", "verification_passed", "completed", "returned"]) expect(canCancelPickup(admin, held, { ...pickup, status })).toBe(false);
+    for (const status of ["REQUESTED", "request_created", "pickup_scheduled", "order_assigned"]) expect(canCancelPickup(admin, held, { ...pickup, status })).toBe(true);
+  });
+  it("lets the dialog confirm only with an answer, a choice, a reason and, for an open pickup, Store Valley's agreement", () => {
+    const base = { booked: true, found: { state: "open" as const, status: "assigned" }, outcome: "designer", reason: "x", agreed: true, cancelledHere: false };
+    expect(canConfirmPickupCancel(base)).toBe(true);
+    expect(canConfirmPickupCancel({ ...base, found: null })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, found: { state: "collected", status: "delivered" } })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, outcome: "" })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, reason: "  " })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, agreed: false })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, agreed: false, found: { state: "unknown", status: "" } })).toBe(false);
+    expect(canConfirmPickupCancel({ ...base, agreed: false, found: { state: "cancelled", status: "cancelled" } })).toBe(true);
+    expect(canConfirmPickupCancel({ ...base, agreed: false, cancelledHere: true })).toBe(true);
+    expect(canConfirmPickupCancel({ ...base, agreed: false, booked: false })).toBe(true);
   });
   it("lets a super admin stop a pickup that is marked ready but not booked", () => {
     const waiting = order([ready()]);
@@ -75,7 +92,7 @@ describe("what Store Valley says about a pickup", () => {
     expect(pickupStateAt({ status: 404, body: { message: "not found" } })).toEqual({ state: "unknown", status: "" });
     expect(pickupStateAt({ status: 200, body: {} })).toEqual({ state: "unknown", status: "" });
     expect(pickupStateAt(null)).toEqual({ state: "unknown", status: "" });
-    expect(pickupStateAt(found("returned"))).toEqual({ state: "unknown", status: "returned" });
+    expect(pickupStateAt(found("returned")).state).toBe("collected");
     expect(pickupStateAt(found("failed"))).toEqual({ state: "unknown", status: "failed" });
   });
   it("takes the furthest state when the request and its linked delivery disagree", () => {
@@ -84,7 +101,7 @@ describe("what Store Valley says about a pickup", () => {
     expect(pickupStateOf([request, { status: 200, body: { order_id: "D1", status: "cancelled" } }])).toEqual({ state: "cancelled", status: "cancelled" });
     expect(pickupStateOf([{ status: 404, body: {} }, { status: 200, body: { order_id: "D1", status: "assigned" } }])).toEqual({ state: "open", status: "assigned" });
     expect(pickupStateOf([request, null])).toEqual({ state: "open", status: "pickup_scheduled" });
-    expect(pickupStateOf([found("returned"), { status: 404, body: {} }])).toEqual({ state: "unknown", status: "returned" });
+    expect(pickupStateOf([found("failed"), { status: 404, body: {} }])).toEqual({ state: "unknown", status: "failed" });
     expect(pickupStateOf([null, null])).toEqual({ state: "unknown", status: "" });
     expect(pickupStateOf([])).toEqual({ state: "unknown", status: "" });
   });
@@ -138,7 +155,7 @@ describe("cancelling a booked pickup", () => {
     const after = { ...sent, ...patch, order_items: { cart_items: linesOf(patch) } };
     expect(lineState(after, second).state).toBe("cancelled");
   });
-  it("frees every item the pickup carried, also one whose own record lost the tracking number", () => {
+  it("frees every item the pickup carried, also one still in process whose record lost the tracking number", () => {
     const second = customLine({ cart_item_id: 4, product_id: "P4", product_pickup_info: { status: "processing" } });
     const both = order([booked("T1"), second], { delivery_info_list: [entry("T1", { product_ids: ["P2", "P4"] })] });
     const lines = linesOf(patchOf(run(both)));
@@ -150,9 +167,41 @@ describe("cancelling a booked pickup", () => {
     const patch = patchOf(run(order([moved], { delivery_info_list: [entry("T1"), entry("T9")] })));
     expect(linesOf(patch)[0]).toEqual(moved);
   });
-  it("refuses a pickup that is gone, already cancelled, delivered, collected, or not a pickup", () => {
+  it("frees the items of a pickup Store Valley already cancelled", () => {
+    const patch = patchOf(run({ ...sent, delivery_info_list: [entry("T1", { status: "cancelled" })] }));
+    expect(pickupOf(linesOf(patch)[1]).delivery_tracking_id).toBe("");
+    expect((patch.delivery_info_list as Dict[]).map((item) => item.status)).toEqual(["cancelled"]);
+  });
+  it("names the delivery records of the pickup, so every one is marked", () => {
+    const result = run({ ...sent, delivery_info_list: [entry("T1", { delivery_ref: { id: "D1" } }), entry("T1", { delivery_ref: { id: "D2" } }), entry("T9", { delivery_ref: { id: "D9" } })] });
+    if ("error" in result) throw new Error(result.error);
+    expect(result.deliveryIds).toEqual(["D1", "D2"]);
+  });
+  it("does not strip an item that was marked ready again, or never was on the pickup", () => {
+    const again = ready({ cart_item_id: 5 });
+    const never = customLine({ cart_item_id: 6 });
+    const patch = patchOf(run(order([booked("T1"), again, never], { delivery_info_list: [entry("T1")] })));
+    expect(linesOf(patch).slice(1)).toEqual([again, never]);
+  });
+  it("leaves a warehouse item alone even if it shares the pickup's product", () => {
+    const shared = warehouseLine({ product_id: "P2", product_pickup_info: { status: "processing" } });
+    const patch = patchOf(run(order([shared, booked("T1")], { delivery_info_list: [entry("T1")] })));
+    expect(linesOf(patch)[0]).toEqual(shared);
+  });
+  it("keeps a failed or queued pickup status while another item still waits for its pickup", () => {
+    const waiting = ready({ cart_item_id: 7, product_id: "P7", product_designer_id: "d7" });
+    const patch = patchOf(run(order([booked("T1"), waiting], { custom_shipping_request_status: "FAILED", delivery_info_list: [entry("T1")] })));
+    expect("custom_shipping_request_status" in patch).toBe(false);
+  });
+  it("counts a delivered pickup as closed when setting the pickup status", () => {
+    const patch = patchOf(run(order([booked("T1")], { delivery_info_list: [entry("T1"), entry("T0", { status: "delivered", product_ids: ["P0"] })] })));
+    expect(patch.custom_shipping_request_status).toBe("cancelled");
+  });
+  it("refuses a pickup that is gone, already cancelled with nothing left on it, delivered, collected, or not a pickup", () => {
     expect(run(sent, "designer", "nope")).toHaveProperty("error");
-    expect(run({ ...sent, delivery_info_list: [entry("T1", { status: "cancelled" })] })).toHaveProperty("error");
+    expect(run(order([customLine()], { delivery_info_list: [entry("T1", { status: "cancelled" })] }))).toHaveProperty("error");
+    expect(run({ ...sent, delivery_info_list: [entry("T1", { status: "completed" })] })).toHaveProperty("error");
+    expect(run({ ...sent, delivery_info_list: [entry("T1", { status: "returned" })] })).toHaveProperty("error");
     expect(run({ ...sent, delivery_info_list: [entry("T1", { status: "delivered" })] })).toHaveProperty("error");
     expect(run({ ...sent, delivery_info_list: [entry("T1", { status: "pickup_completed" })] })).toHaveProperty("error");
     expect(run(sent, "designer", "W1")).toHaveProperty("error");
@@ -178,6 +227,15 @@ describe("stopping a pickup that is not booked yet", () => {
     const result = run(waiting, "dropped");
     if ("error" in result) throw new Error(result.error);
     expect(pickupOf(linesOf(result.patch)[1]).status).toBe("cancelled");
+  });
+  it("also stops an item waiting for a retry", () => {
+    expect(run(order([customLine({ product_pickup_info: { status: "Retry" } })]))).toHaveProperty("patch");
+  });
+  it("lets the designer mark the item ready again afterwards", () => {
+    const result = run(waiting);
+    if ("error" in result) throw new Error(result.error);
+    const again = withLineReady(linesOf(result.patch), "2|P2", { address_line_1: "Street 4", city: "Salmiya", shipping_name: "Dana", shipping_phone: "+96550000002" }, NOW);
+    expect(again).toHaveProperty("items");
   });
   it("refuses an item that is gone, from the warehouse, not marked ready, or already booked", () => {
     expect(run(waiting, "designer", "9|P9")).toHaveProperty("error");

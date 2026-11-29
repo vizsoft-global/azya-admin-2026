@@ -10,7 +10,7 @@ import { useRoleScope } from "@/lib/use-role-scope";
 import { cn } from "@/lib/utils";
 import { cancelPickup, pickupAtStoreValley } from "./data";
 import { statusLabel } from "./model";
-import { PICKUP_OUTCOMES, type PickupOutcome, type PickupStateAt, type PickupTarget } from "./pickup-cancel";
+import { PICKUP_OUTCOMES, canConfirmPickupCancel, type PickupOutcome, type PickupStateAt, type PickupTarget } from "./pickup-cancel";
 
 type Found = { state: PickupStateAt; status: string };
 const NOTHING_BOOKED: Found = { state: "unknown", status: "" };
@@ -21,7 +21,8 @@ const NOTHING_BOOKED: Found = { state: "unknown", status: "" };
  * needs the person to say Store Valley agreed, because the panel cannot cancel
  * it there. An item that is only marked ready (`lineKey`) needs neither.
  */
-export function PickupCancelDialog({ orderId, target, deliveryDocId, itemName, onClose }: { orderId: string; target: PickupTarget; deliveryDocId?: string; itemName?: string; onClose: () => void }) {
+/** `cancelledHere`: the order already shows this pickup as cancelled (Store Valley said so), and only its items are left to free. */
+export function PickupCancelDialog({ orderId, target, cancelledHere = false, itemName, onClose }: { orderId: string; target: PickupTarget; cancelledHere?: boolean; itemName?: string; onClose: () => void }) {
   const scope = useRoleScope();
   const trackingId = "trackingId" in target ? target.trackingId : "";
   // Nothing is booked for an item that is only marked ready, so there is nothing to look up.
@@ -40,8 +41,8 @@ export function PickupCancelDialog({ orderId, target, deliveryDocId, itemName, o
   }, [trackingId]);
 
   const collected = found?.state === "collected";
-  const needsAgreement = Boolean(trackingId) && (found?.state === "open" || found?.state === "unknown");
-  const ready = Boolean(found) && !collected && Boolean(outcome) && reason.trim() !== "" && (!needsAgreement || agreed);
+  const needsAgreement = Boolean(trackingId) && !cancelledHere && (found?.state === "open" || found?.state === "unknown");
+  const ready = canConfirmPickupCancel({ booked: Boolean(trackingId), found, outcome, reason, agreed, cancelledHere });
 
   return (
     <ConfirmDialog
@@ -59,12 +60,12 @@ export function PickupCancelDialog({ orderId, target, deliveryDocId, itemName, o
       confirmDisabled={!ready}
       onConfirm={async () => {
         if (!outcome) return;
-        await cancelPickup(orderId, target, { outcome, reason }, scope, deliveryDocId);
+        await cancelPickup(orderId, target, { outcome, reason }, scope);
         toast.success(trackingId ? tx("Pickup cancellation recorded.") : tx("Pickup cancelled."));
       }}
     >
       <div className="grid gap-3">
-        {trackingId ? <StoreValleyAnswer found={found} /> : null}
+        {trackingId ? <StoreValleyAnswer found={cancelledHere && found && found.state !== "collected" ? { state: "cancelled", status: found.status } : found} /> : null}
         {collected ? null : (
           <>
             <div className="grid gap-2">

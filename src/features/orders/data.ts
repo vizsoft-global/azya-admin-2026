@@ -259,10 +259,13 @@ export async function pickupAtStoreValley(trackingId: string) {
  * them directly first. The order is read again inside the write, so a pickup
  * that was collected, cancelled or booked meanwhile is refused.
  */
-export async function cancelPickup(orderDocId: string, target: PickupTarget, input: { outcome: PickupOutcome; reason: string }, scope: RoleScope, deliveryDocId = "") {
+export async function cancelPickup(orderDocId: string, target: PickupTarget, input: { outcome: PickupOutcome; reason: string }, scope: RoleScope) {
   const store = db();
   const ref = doc(store, "orders", orderDocId);
-  if ("lineKey" in target) {
+  if ("trackingId" in target) {
+    // Asked again at the moment of recording: the driver may have collected it while the dialog was open.
+    if ((await pickupAtStoreValley(target.trackingId)).state === "collected") throw new Error(tx("The driver has already collected these items, so the pickup can no longer be cancelled."));
+  } else {
     const order = await docData(ref);
     const line = order ? orderLines(order).find((item) => lineKey(item) === target.lineKey) : undefined;
     if (order && line && pickupBeingBooked(await loadJobs(text(order.order_id)), lineDesigner(line))) {
@@ -277,7 +280,7 @@ export async function cancelPickup(orderDocId: string, target: PickupTarget, inp
     const result = withPickupCancelled(snap.data(), target, { ...input, by, now });
     if ("error" in result) throw new Error(result.error);
     trx.update(ref, { ...result.patch, updated_at: now });
-    if (deliveryDocId) trx.set(doc(store, "delivery", deliveryDocId), { status: "cancelled", state: "cancelled", cancelled_by_hand: true, cancelled_by: by.uid, cancel_reason: input.reason.trim(), updated_at: now }, { merge: true });
+    for (const id of result.deliveryIds) trx.set(doc(store, "delivery", id), { status: "cancelled", state: "cancelled", cancelled_by_hand: true, cancelled_by: by.uid, cancel_reason: input.reason.trim(), updated_at: now }, { merge: true });
   });
 }
 

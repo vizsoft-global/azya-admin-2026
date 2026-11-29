@@ -174,7 +174,7 @@ function OrderView({ id }: { id: string }) {
             <Section title={tx("Deliveries")} description={tx("Requests made to Store Valley for this order.")}>
               <div className="grid gap-3 sm:grid-cols-2">
                 {list.map((shipment) => (
-                  <ShipmentCard key={shipment.trackingId || shipment.deliveryDocId} orderId={id} shipment={shipment} delivery={deliveries[shipment.deliveryDocId]} />
+                  <ShipmentCard key={shipment.trackingId || shipment.deliveryDocId} orderId={id} order={order} shipment={shipment} delivery={deliveries[shipment.deliveryDocId]} />
                 ))}
               </div>
             </Section>
@@ -275,7 +275,7 @@ function OrderView({ id }: { id: string }) {
   );
 }
 
-function ShipmentCard({ orderId, shipment, delivery }: { orderId: string; shipment: Shipment; delivery?: Dict }) {
+function ShipmentCard({ orderId, order, shipment, delivery }: { orderId: string; order: Dict; shipment: Shipment; delivery?: Dict }) {
   const scope = useRoleScope();
   const confirm = useConfirm();
   const staff = !scope.isDesigner;
@@ -331,12 +331,12 @@ function ShipmentCard({ orderId, shipment, delivery }: { orderId: string; shipme
           <Button variant="destructive" size="sm" onClick={() => void cancel()}>{tx("Cancel delivery")}</Button>
         </div>
       ) : null}
-      {canCancelPickup(scope, { ...shipment, status }) ? (
+      {canCancelPickup(scope, order, { ...shipment, status }) ? (
         <div className="mt-2">
-          <Button variant="destructive" size="sm" onClick={() => setPickupOpen(true)}>{tx("Cancel pickup…")}</Button>
+          <Button variant="destructive" size="sm" onClick={() => setPickupOpen(true)}>{shipment.cancelled ? tx("Free the items…") : tx("Cancel pickup…")}</Button>
         </div>
       ) : null}
-      {pickupOpen ? <PickupCancelDialog orderId={orderId} target={{ trackingId: shipment.trackingId }} deliveryDocId={shipment.deliveryDocId} onClose={() => setPickupOpen(false)} /> : null}
+      {pickupOpen ? <PickupCancelDialog orderId={orderId} target={{ trackingId: shipment.trackingId }} cancelledHere={shipment.cancelled} onClose={() => setPickupOpen(false)} /> : null}
     </div>
   );
 }

@@ -20,7 +20,7 @@ const lower = (value: unknown) => text(value).toLowerCase();
 const plain = (value: unknown) => lower(value).replace(/[^a-z]/g, "");
 
 /** The driver already holds the items: there is nothing left to cancel. */
-const COLLECTED = ["pickupcompleted", "verificationpassed", "verificationfailed", "outfordelivery", "delivered", "completed"];
+const COLLECTED = ["pickupcompleted", "verificationpassed", "verificationfailed", "outfordelivery", "delivered", "completed", "returned"];
 /** Requested, perhaps with a driver assigned, but not collected. */
 const OPEN = ["requested", "requestcreated", "pickupscheduled", "pending", "confirmed", "ready", "assigned", "orderassigned"];
 
@@ -28,14 +28,34 @@ export const isCollectedStatus = (status: unknown) => COLLECTED.includes(plain(s
 
 /** What becomes of the items once their pickup is cancelled. */
 export const PICKUP_OUTCOMES = [
-  { value: "designer", label: txKey("The items stay with the designer"), effect: txKey("They go back to “With designer”. When the designer marks them ready again, a new pickup is booked.") },
+  { value: "designer", label: txKey("The items stay with the designer"), effect: txKey("They go back to “With designer” and the designer can mark them ready again for a new pickup. If an earlier request for them failed, a super admin then presses “Retry delivery requests”.") },
   { value: "dropped", label: txKey("The items will not be shipped"), effect: txKey("They are marked cancelled and no pickup is booked for them again. Use this when the order itself is being cancelled.") },
 ] as const;
 export type PickupOutcome = (typeof PICKUP_OUTCOMES)[number]["value"];
 
-/** A super admin may cancel a booked pickup until the driver has collected it. */
-export function canCancelPickup(scope: RoleScope, shipment: Shipment) {
-  return scope.isSuperAdmin && shipment.type === "custom" && Boolean(shipment.trackingId) && !shipment.cancelled && !shipment.delivered && !isCollectedStatus(shipment.status);
+/** An item still records this pickup as its own. */
+const holdsPickup = (order: Dict, trackingId: string) => orderLines(order).some((line) => !isWarehouseLine(line) && text(linePickup(line).delivery_tracking_id) === trackingId);
+
+/**
+ * A super admin may cancel a booked pickup until the driver has collected it.
+ * A pickup Store Valley has already cancelled still qualifies while an item
+ * holds it: Store Valley's update never frees the item, so this does.
+ */
+export function canCancelPickup(scope: RoleScope, order: Dict, shipment: Shipment) {
+  if (!scope.isSuperAdmin || shipment.type !== "custom" || !shipment.trackingId || shipment.delivered || isCollectedStatus(shipment.status)) return false;
+  return !shipment.cancelled || holdsPickup(order, shipment.trackingId);
+}
+
+/**
+ * May the dialog's confirm button be pressed? It needs Store Valley's answer
+ * (not "collected"), a choice, a reason and, for a booked pickup that neither
+ * side shows as cancelled, the person's word that Store Valley agreed.
+ */
+export function canConfirmPickupCancel(input: { booked: boolean; found: { state: PickupStateAt; status: string } | null; outcome: string; reason: string; agreed: boolean; cancelledHere: boolean }) {
+  if (!input.outcome || !input.reason.trim()) return false;
+  if (!input.booked) return true;
+  if (!input.found || input.found.state === "collected") return false;
+  return input.cancelledHere || input.found.state === "cancelled" || input.agreed;
 }
 
 /** A super admin may stop a pickup that is marked ready but not booked. While the server is booking it, there is nothing safe to stop. */
@@ -113,7 +133,7 @@ function cancelledPickup(line: Dict, input: PickupCancelInput, trackingId: strin
  * freed. With a line key it is one item that is marked ready but not booked.
  * `order_status` is never touched.
  */
-export function withPickupCancelled(order: Dict, target: PickupTarget, input: PickupCancelInput): { patch: Dict } | { error: string } {
+export function withPickupCancelled(order: Dict, target: PickupTarget, input: PickupCancelInput): { patch: Dict; deliveryIds: string[] } | { error: string } {
   if (!input.reason.trim()) return { error: tx("Write why the pickup is cancelled.") };
   const lines = orderLines(order);
 
@@ -127,7 +147,7 @@ export function withPickupCancelled(order: Dict, target: PickupTarget, input: Pi
     if (!["ready to pickup", "retry"].includes(lower(pickup.status))) return { error: tx("This item is not marked ready, so there is no pickup to cancel.") };
     const items = lines.slice();
     items[index] = cancelledPickup(line, input, "");
-    return { patch: { "order_items.cart_items": items } };
+    return { patch: { "order_items.cart_items": items }, deliveryIds: [] };
   }
 
   const trackingId = target.trackingId;
@@ -135,23 +155,28 @@ export function withPickupCancelled(order: Dict, target: PickupTarget, input: Pi
   const hit = entries.filter((entry) => text(entry.delivery_tracking_id) === trackingId);
   if (!trackingId || !hit.length) return { error: tx("That pickup is no longer on the order. Reload and try again.") };
   if (hit.some((entry) => text(entry.delivery_type) !== "custom")) return { error: tx("That request is a warehouse delivery, not a pickup from a designer.") };
-  if (hit.every((entry) => isCancelledStatus(entry.status))) return { error: tx("This pickup is already cancelled.") };
+  if (hit.every((entry) => isCancelledStatus(entry.status)) && !holdsPickup(order, trackingId)) return { error: tx("This pickup is already cancelled.") };
   if (hit.some((entry) => isDeliveredStatus(entry.status) || isCollectedStatus(entry.status))) return { error: tx("The driver has already collected these items, so the pickup can no longer be cancelled.") };
 
   const carried = new Set(hit.flatMap((entry) => (Array.isArray(entry.product_ids) ? entry.product_ids.map(text) : [])));
   const items = lines.map((line) => {
     if (isWarehouseLine(line)) return line;
-    const own = text(linePickup(line).delivery_tracking_id);
-    const onThisPickup = own === trackingId || (!own && carried.has(text(line.product_id)));
+    const pickup = linePickup(line);
+    const own = text(pickup.delivery_tracking_id);
+    // An item still in process whose record lost its number is taken by product; one marked ready again, or never on a pickup, is not.
+    const onThisPickup = own === trackingId || (!own && lower(pickup.status) === "processing" && carried.has(text(line.product_id)));
     return onThisPickup ? cancelledPickup(line, input, trackingId) : line;
   });
   const others = entries.filter((entry) => !hit.includes(entry));
   const otherPickupOpen = others.some((entry) => text(entry.delivery_type) === "custom" && !isCancelledStatus(entry.status) && !isDeliveredStatus(entry.status));
+  // Another item still marked ready has its own queued or failed request, which this status reports.
+  const otherWaiting = items.some((line) => !isWarehouseLine(line) && ["ready to pickup", "retry"].includes(lower(linePickup(line).status)));
   return {
+    deliveryIds: [...new Set(hit.map((entry) => text(dict(entry.delivery_ref).id)).filter(Boolean))],
     patch: {
       delivery_info_list: [...others, ...hit.map((entry) => ({ ...entry, status: "cancelled" }))],
       "order_items.cart_items": items,
-      ...(otherPickupOpen ? {} : { custom_shipping_request_status: "cancelled" }),
+      ...(otherPickupOpen || otherWaiting ? {} : { custom_shipping_request_status: "cancelled" }),
     },
   };
 }
