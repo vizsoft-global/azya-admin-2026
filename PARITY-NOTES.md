@@ -17,3 +17,4 @@
 - Search on the lists covers the loaded rows only (Algolia keys are placeholders).
 - Pictures are uploaded to Firebase Storage under the uploader's own folder and added to `images`; the old PHP upload endpoint is not used.
 - "How the link works" (Order > Shipping) is a read-only timeline of the Store Valley link with a 3D view (`three`). Its step texts are a technical reference kept in English in `src/features/orders/sv-timeline-data.ts`; only the page controls are translated. When the back office flow changes, that file must be updated by hand.
+- Store Valley check: each started test lists its stages with the update expected after each (copy buttons, English) and a Simulate button. Simulate needs the back office release with `simulate_update`; it works only for check-page references (`AZT-`), only on the test system, only for a super admin, changes only the test's own record and marks the test Simulated. Stock is never simulated.
