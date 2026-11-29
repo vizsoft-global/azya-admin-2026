@@ -45,6 +45,7 @@ export const adminRoutes: AdminRoute[] = [
 
   { path: "inventory-pm", flutterName: "Inventory-PM", title: "Stock", group: "Inventory", permission: "inventory", view: "inventory" },
   { path: "inventory-sm", flutterName: "Inventory-SM", title: "Stock management", group: "Inventory", permission: "inventory", view: "inventory" },
+  { path: "stock-report", flutterName: "StockReport", title: "Stock report", group: "Inventory", permission: "inventory", view: "inventory" },
   { path: "inventory-product-view", flutterName: "InventoryProductView", title: "Inventory product", group: "Inventory", permission: "inventory", view: "inventory" },
   { path: "add-inventory-entry", flutterName: "Add-Inventory-Entry", title: "Add inventory", group: "Inventory", permission: "inventory", view: "inventory" },
   { path: "enquiry", flutterName: "Enquiry", title: "Enquiries", group: "Inventory", permission: "inventory", view: "collection" },
@@ -94,6 +95,7 @@ export const adminRoutes: AdminRoute[] = [
   { path: "discount", flutterName: "Discount", title: "Coupons", group: "Marketing", permission: "discount", view: "collection" },
   { path: "create-coupon", flutterName: "CreateNewCoupon", title: "Create coupon", group: "Marketing", permission: "coupon", view: "collection" },
   { path: "loyalty", flutterName: "LoyaltyProgramTiers", title: "Membership plans", group: "Marketing", permission: "discount", view: "collection" },
+  { path: "members", flutterName: "MembershipMembers", title: "Members", group: "Marketing", permission: "discount", view: "collection" },
 
   { path: "media", flutterName: "Media", title: "Media", group: "Media", permission: "media", view: "media" },
   { path: "media-pictures", flutterName: "Media pictures", title: "Pictures", group: "Media", permission: "media", view: "media" },

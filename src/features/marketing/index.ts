@@ -8,6 +8,7 @@ const HomeSettingsPage = lazyPage(() => import("./home-settings-page").then((m) 
 const MainBannersPage = lazyPage(() => import("./home-settings-page").then((m) => m.MainBannersPage));
 const MediaPage = lazyPage(() => import("./media-page").then((m) => m.MediaPage));
 const MembershipPlansPage = lazyPage(() => import("./membership-plans-page").then((m) => m.MembershipPlansPage));
+const MembersPage = lazyPage(() => import("./members-page").then((m) => m.MembersPage));
 const MyNotificationsPage = lazyPage(() => import("./my-notifications-page").then((m) => m.MyNotificationsPage));
 const SendNotificationPage = lazyPage(() => import("./send-notification-page").then((m) => m.SendNotificationPage));
 const LocationPage = lazyPage(() => import("./settings-page").then((m) => m.LocationPage));
@@ -29,5 +30,6 @@ export const pages: Record<string, ComponentType> = {
   "media-pictures": MediaPage,
   "tryon": TryOnPage,
   "loyalty": MembershipPlansPage,
+  "members": MembersPage,
   "notifications": MyNotificationsPage,
 };

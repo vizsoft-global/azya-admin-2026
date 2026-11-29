@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Field, TextField, TextareaField } from "@/components/shared/fields";
+import { Field, SelectField, TextField, TextareaField } from "@/components/shared/fields";
 import { FilterSelect } from "@/components/shared/filter-select";
 import { MediaPicker } from "@/components/shared/media-picker";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -30,6 +30,8 @@ import {
   filterRecipients,
   mergeOutcomes,
   outcomeText,
+  PUSH_PAGES,
+  pushPageName,
   pushPayload,
   readPushResult,
   recipientFromUser,
@@ -74,6 +76,7 @@ function SendNotification() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [page, setPage] = useState("");
   const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<PushErrors>({});
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -121,7 +124,7 @@ function SendNotification() {
     setStopped("");
     try {
       for (const ids of batches) {
-        const result = await sendPushToUsers(pushPayload({ userIds: ids, title, body, imageUrl }));
+        const result = await sendPushToUsers(pushPayload({ userIds: ids, title, body, imageUrl, pageName: pushPageName(page) }));
         outcomes.push(readPushResult(result));
         setProgress((current) => (current ? { ...current, done: current.done + ids.length } : current));
       }
@@ -132,6 +135,7 @@ function SendNotification() {
       setTitle("");
       setBody("");
       setImageUrl("");
+      setPage("");
       setChosen(new Map());
     } catch (err) {
       // Calls that completed are final: those people are taken out of the selection so a retry cannot send to them twice.
@@ -199,6 +203,16 @@ function SendNotification() {
             {errors.recipients ? <p role="alert" className="text-[12px] text-destructive">{errors.recipients}</p> : null}
             <TextField label={tx("Title")} required value={title} onChange={(value) => { setTitle(value); setErrors((current) => ({ ...current, title: undefined })); }} maxLength={PUSH_TITLE_MAX} dir="auto" disabled={sending} error={errors.title} hint={tx("{count}/{max}. The first line people see.", { count: title.trim().length, max: PUSH_TITLE_MAX })} />
             <TextareaField label={tx("Message")} required value={body} onChange={(value) => { setBody(value); setErrors((current) => ({ ...current, body: undefined })); }} maxLength={PUSH_BODY_MAX} rows={4} dir="auto" disabled={sending} error={errors.body} hint={`${body.trim().length}/${PUSH_BODY_MAX}`} />
+            <SelectField
+              label={tx("Open on tap")}
+              hint={tx("Optional. The page the app opens when the person taps the notification. Leave empty to just open the app.")}
+              value={page}
+              onChange={setPage}
+              options={txOptions(PUSH_PAGES)}
+              placeholder={tx("Just open the app")}
+              clearable
+              disabled={sending}
+            />
             <Field label={tx("Picture")} hint={tx("Optional. Shown inside the notification on phones that support it.")}>
               <div className="flex items-center gap-3">
                 {imageUrl ? (
