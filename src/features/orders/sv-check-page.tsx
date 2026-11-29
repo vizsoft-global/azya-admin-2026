@@ -53,10 +53,12 @@ import {
   type SvEvent,
   type TestAddress,
   type TestData,
+  type Evidence,
   type TestDef,
   type TestRecord,
 } from "./sv-check";
-import { askNow, cancelTestDelivery, latestDeliveries, loadEvents, lookUp, moveOldCodes, readStockNow, refreshStockCopy, removeTestRecords, runConnectionChecks, runWrongLocation, sendSignedTestUpdate, startTest, type ConnectionResult, type MoveCodesResult, type LookupHit } from "./sv-check-data";
+import { expectedText, firstStatus, isSimulated, simulationInput, stageSeen, stagesFor, stepsForStoreValley, type Stage } from "./sv-check-stages";
+import { askNow, cancelTestDelivery, simulateStage, latestDeliveries, loadEvents, lookUp, moveOldCodes, readStockNow, refreshStockCopy, removeTestRecords, runConnectionChecks, runWrongLocation, sendSignedTestUpdate, startTest, type ConnectionResult, type MoveCodesResult, type LookupHit } from "./sv-check-data";
 
 const SAVED_DATA = "azyaa.sv-check.test-data";
 const message = (error: unknown) => (error instanceof Error ? error.message : tx("unknown error"));
@@ -533,6 +535,7 @@ function TestCard({ def, run, data, who, environment, checking, record, wrongLoc
   const evidence = evidenceOf(record, own);
   const checks = checksFor(def.key, { record, events: own, stockNow, wrongLocation, ownDeliveryIds: ownIds });
   const verdict = overall(checks);
+  const simulated = isSimulated(record, own);
 
   const deliveryDef = testDef("t2_delivery");
   const delivered = Boolean(delivery && deliveryDef && reachedEnd(deliveryDef, evidenceOf(delivery, deliveryEvents)));
@@ -621,7 +624,7 @@ function TestCard({ def, run, data, who, environment, checking, record, wrongLoc
     <Section
       title={`${def.number}. ${tx(def.title)}`}
       description={tx(def.summary)}
-      actions={record || (isReturn && wrongDone) ? <StatusBadge label={tx(CHECK_LABEL[verdict])} tone={CHECK_TONE[verdict]} /> : <StatusBadge label={tx("Not started")} tone="neutral" />}
+      actions={simulated ? <StatusBadge label={tx("Simulated")} tone="info" /> : record || (isReturn && wrongDone) ? <StatusBadge label={tx(CHECK_LABEL[verdict])} tone={CHECK_TONE[verdict]} /> : <StatusBadge label={tx("Not started")} tone="neutral" />}
     >
       {isReturn ? (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
@@ -707,6 +710,30 @@ function TestCard({ def, run, data, who, environment, checking, record, wrongLoc
             <span className="text-[12px] text-muted-foreground">{tx("“Update received” starts as Store Valley's first answer and changes only when Store Valley sends an update.")}</span>
           </div>
 
+          {simulated ? <Notice tone="info">{tx("This test took simulated updates, so it is a rehearsal and does not count as a result. Warehouse stock is never simulated. Start a new run for the real test.")}</Notice> : null}
+          <StageList
+            def={def}
+            record={record}
+            evidence={evidence}
+            code={code}
+            canSimulate={environment === "staging"}
+            busy={Boolean(busy)}
+            onSimulate={(stage) =>
+              guarded("simulate", async () => {
+                const sure = await confirm({
+                  title: tx("Simulate “{status}”?", { status: statusLabel(stage.status) }),
+                  description: tx("Azyaa sends itself a signed update as if Store Valley had reached this stage. Nothing is sent to Store Valley. The test is then marked Simulated and can no longer count as a real result: use a separate run to rehearse."),
+                  confirmLabel: tx("Simulate"),
+                  cancelLabel: tx("Cancel"),
+                });
+                if (!sure) return;
+                const sent = await simulateStage(simulationInput(stage, record));
+                if (!sent.ok) throw new Error(tx("The simulated update was not accepted (answer {status}).", { status: sent.status }));
+                await onEvents(record);
+                toast.success(tx("Simulated update accepted."));
+              })
+            }
+          />
           {own?.length ? (
             <details className="mt-2 text-[12px]">
               <summary className="cursor-pointer text-muted-foreground">{tx("Updates received for this test ({count})", { count: own.length })}</summary>
@@ -719,6 +746,50 @@ function TestCard({ def, run, data, who, environment, checking, record, wrongLoc
       {!record && cannotStart ? <p className="mt-2 text-[12px] text-destructive">{cannotStart}</p> : null}
       <CheckList checks={checks} />
     </Section>
+  );
+}
+
+/** The stages of a started test: what Store Valley does at each, the update expected after it, and a way to rehearse it. */
+function StageList({ def, record, evidence, code, canSimulate, busy, onSimulate }: { def: TestDef; record: TestRecord; evidence: Evidence; code: string; canSimulate: boolean; busy: boolean; onSimulate: (stage: Stage) => void }) {
+  const stages = stagesFor(def.key);
+  return (
+    <details className="mt-3 rounded-lg border border-border px-3 py-2 text-[13px]">
+      <summary className="cursor-pointer font-medium text-foreground">{tx("Steps for Store Valley and the update expected after each ({count})", { count: stages.length })}</summary>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" className="bg-card" onClick={() => copy(stepsForStoreValley(def, record, code))}>
+          <Copy /> {tx("Copy all steps for Store Valley")}
+        </Button>
+        <span className="min-w-0 flex-1 basis-60 text-[12px] text-muted-foreground">{tx("The copied text is in English. Store Valley signs each update with its own copy of the signing key; the key is never shown here.")}</span>
+      </div>
+      <ol className="mt-2 grid gap-2">
+        {stages.map((stage, index) => {
+          const seen = stageSeen(stage, evidence);
+          const previous = index ? stages[index - 1].status : firstStatus(def.key);
+          return (
+            <li key={`${stage.resource}:${stage.status}`} className="rounded-lg bg-muted px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[12px] text-muted-foreground tabular-nums">{index + 1}</span>
+                <span className="min-w-0 flex-1 basis-60 text-foreground">{tx(stage.action)}</span>
+                <StatusBadge label={seen ? tx("Seen") : tx("Not yet")} tone={seen ? "success" : "neutral"} />
+              </div>
+              <p className="mt-1 text-[12px] text-muted-foreground">
+                {tx("Expected update")}: <Ltr>{`storevalley.${stage.resource}.${stage.status}`}</Ltr>
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="bg-card" onClick={() => copy(expectedText(stage, record, previous, FALLBACK_WEBHOOK_URL))}>
+                  <Copy /> {tx("Copy expected update")}
+                </Button>
+                {canSimulate ? (
+                  <Button variant="outline" size="sm" className="bg-card" disabled={busy || seen} onClick={() => onSimulate(stage)}>
+                    {tx("Simulate")}
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </details>
   );
 }
 

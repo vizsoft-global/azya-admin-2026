@@ -83,6 +83,12 @@ export async function sendSignedTestUpdate(): Promise<SelftestResult> {
   return readSelftest(await callFunction(DIAGNOSTICS, { action: "webhook_selftest" }));
 }
 
+/** Sends one stage of a test to our own update address as a signed, simulated update. Super admin, test system only. */
+export async function simulateStage(input: Dict): Promise<{ ok: boolean; status: number }> {
+  const result = dict(await callFunction(DIAGNOSTICS, { action: "simulate_update", event: input }));
+  return { ok: result.ok === true, status: typeof result.status === "number" ? result.status : 0 };
+}
+
 /** The updates the back office received for a test, oldest first. Empty when the check program is not there. */
 export async function loadEvents(record: TestRecord): Promise<SvEvent[]> {
   const ids = eventIdsOf(record);

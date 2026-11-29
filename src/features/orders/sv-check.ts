@@ -500,6 +500,8 @@ export type TestRecord = {
   /** Only on the wrong-location record: what Store Valley answered. */
   resultStatus: number | null;
   resultMessage: string;
+  /** The record took an update sent by the check page's own simulate button. */
+  simulated: boolean;
 };
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
@@ -539,6 +541,7 @@ export function readRecord(row: { id: string; data: Dict }): TestRecord {
     ordersNow: Array.isArray(polled.orders_now) ? strings(polled.orders_now) : null,
     resultStatus: toNumber(data.result_status),
     resultMessage: text(data.result_message),
+    simulated: data.simulated_update === true,
   };
 }
 
@@ -565,6 +568,8 @@ export type SvEvent = {
   status: string;
   receivedAt: Date | null;
   selftest: boolean;
+  /** Sent by the check page's own simulate button, not by Store Valley. */
+  simulated: boolean;
   otpStatus: string;
   otpFailedAttempts: number;
   hasPhoto: boolean;
@@ -582,6 +587,7 @@ export function readEvent(value: unknown): SvEvent | null {
     status: normalStatus(event.status),
     receivedAt: toDate(event.received_at),
     selftest: event.selftest === true,
+    simulated: event.simulated === true,
     otpStatus: lower(event.otp_status),
     otpFailedAttempts: toNumber(event.otp_failed_attempts) ?? 0,
     hasPhoto: event.has_photo === true,
