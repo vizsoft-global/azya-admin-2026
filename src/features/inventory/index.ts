@@ -11,11 +11,13 @@ const RestockRequestPage = lazyPage(() => import("./requests-board").then((m) =>
 const RestockReturnsPage = lazyPage(() => import("./requests-board").then((m) => m.RestockReturnsPage));
 const StockManagementPage = lazyPage(() => import("./requests-board").then((m) => m.StockManagementPage));
 const StockPage = lazyPage(() => import("./stock-page").then((m) => m.StockPage));
+const StockReportPage = lazyPage(() => import("./stock-report-page").then((m) => m.StockReportPage));
 
 // The inventory team owns this folder (stock, restock requests, enquiries, labels, timeline): add `"route-path": YourPage` entries here to put a page on a route; no shared file needs to change.
 export const pages: Record<string, ComponentType> = {
   "inventory-pm": StockPage,
   "inventory-sm": StockManagementPage,
+  "stock-report": StockReportPage,
   "inventory-product-view": ProductDetailPage,
   "add-inventory-entry": AddInventoryNoticePage,
   "restock-request": RestockRequestPage,

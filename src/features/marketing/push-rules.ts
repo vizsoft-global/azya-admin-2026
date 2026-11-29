@@ -60,6 +60,27 @@ export function validatePush(form: PushForm, recipientCount: number): PushErrors
   return errors;
 }
 
+/**
+ * Pages a tap on the notification can open. Each value is the app's own name for
+ * the page (its push handler opens a page by that exact name), and only pages
+ * that need no further details are offered. No choice means the app simply opens.
+ */
+export const PUSH_PAGES = [
+  { value: "Shop", label: txKey("Shop") },
+  { value: "Orders", label: txKey("My orders") },
+  { value: "Wishlist", label: txKey("Wishlist") },
+  { value: "Shortlist", label: txKey("Shortlist") },
+  { value: "Membership", label: txKey("Membership") },
+  { value: "VirtualTryOn", label: txKey("Virtual try-on") },
+  { value: "Creators", label: txKey("Creators") },
+  { value: "Profile", label: txKey("Profile") },
+] as const;
+
+/** The page name to send: one of `PUSH_PAGES`, or empty for no page. */
+export function pushPageName(value: string): string {
+  return PUSH_PAGES.some((page) => page.value === value) ? value : "";
+}
+
 export type PushPayload = {
   userIds: string[];
   notificationTitle: string;

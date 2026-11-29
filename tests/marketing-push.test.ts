@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  PUSH_PAGES,
   PUSH_TITLE_MAX,
   chunk,
   failureText,
   filterRecipients,
   mergeOutcomes,
   outcomeText,
+  pushPageName,
   pushPayload,
   readPushResult,
   recipientFromUser,
@@ -104,5 +106,22 @@ describe("a send that stops part-way", () => {
   it("words a failure of the very first call", () => {
     const text = stoppedSendText(stoppedSend([["a1"]], []), "internal");
     expect(text).toBe("Sending stopped: internal. Nobody is confirmed as sent to. 1 person may or may not have received it: the call that failed was sending to them. Only that 1 person is still selected, and your message is still here. Sending again may reach that person a second time.");
+  });
+});
+
+describe("page a notification opens", () => {
+  // The app's own page names (its push handler opens a page by this exact name) that need no parameters.
+  const APP_PAGES_WITHOUT_PARAMETERS = ["Home", "Shop", "Wishlist", "Orders", "Membership", "Profile", "Shortlist", "VirtualTryOn", "Creators", "CreatorSpace"];
+
+  it("offers only pages the app can open without extra details", () => {
+    expect(PUSH_PAGES.length).toBeGreaterThan(0);
+    for (const page of PUSH_PAGES) expect(APP_PAGES_WITHOUT_PARAMETERS).toContain(page.value);
+    expect(new Set(PUSH_PAGES.map((page) => page.value)).size).toBe(PUSH_PAGES.length);
+  });
+  it("passes a listed page through and treats anything else as no page", () => {
+    expect(pushPageName("Orders")).toBe("Orders");
+    expect(pushPageName("")).toBe("");
+    expect(pushPageName("Checkout")).toBe("");
+    expect(pushPageName("orders")).toBe("");
   });
 });

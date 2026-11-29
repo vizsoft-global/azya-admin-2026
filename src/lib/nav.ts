@@ -79,7 +79,7 @@ export const mainNav: NavSection[] = [
     icon: BadgePercent,
     children: [
       { label: "Coupons", tabs: ["discount"], hidden: ["create-coupon"] },
-      { label: "Membership", tabs: ["loyalty"] },
+      { label: "Membership", tabs: ["loyalty", "members"] },
     ],
   },
 ];
@@ -89,7 +89,7 @@ export const secondaryNav: NavSection[] = [
     label: "Inventory",
     icon: Warehouse,
     children: [
-      { label: "Stock", tabs: ["inventory-pm", "inventory-sm"], hidden: ["inventory-product-view", "add-inventory-entry"] },
+      { label: "Stock", tabs: ["inventory-pm", "inventory-sm", "stock-report"], hidden: ["inventory-product-view", "add-inventory-entry"] },
       { label: "Restock", tabs: ["restock-request", "request-accept", "restock-pickup", "restock-returns"], hidden: ["inventory-shipping-label"] },
       { label: "Enquiries", tabs: ["enquiry"] },
       { label: "Timeline", tabs: ["inventory-timeline"] },

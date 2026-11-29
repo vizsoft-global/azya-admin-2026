@@ -572,4 +572,6 @@ export const ar: Record<string, string> = {
   "the creator has {count} promotions with the ID {id}, so it is not clear which one to change":
     "لدى صانع المحتوى {count} ترويجات بالمعرّف {id}، لذا لا يتضح أيها المقصود بالتغيير",
   "the promotion has already been approved or rejected": "سبق قبول الترويج أو رفضه",
+  "Stock report": "تقرير المخزون",
+  "Members": "الأعضاء",
 };
