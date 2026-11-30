@@ -1,14 +1,12 @@
 import type { NextConfig } from "next";
 
-// One id per build; the browser compares it with /version.json to detect a new deploy.
-// Cloudflare Pages sets CF_PAGES_COMMIT_SHA, GitHub Actions sets GITHUB_SHA. The same
-// precedence lives in scripts/write-version.mjs so the two ids match on CI.
-const buildId =
-  process.env.CF_PAGES_COMMIT_SHA ??
-  process.env.GITHUB_SHA ??
-  process.env.VERCEL_GIT_COMMIT_SHA ??
-  process.env.VERCEL_DEPLOYMENT_ID ??
-  `local-${Date.now()}`;
+import { existsSync, readFileSync } from "node:fs";
+import { buildId as freshBuildId } from "./scripts/build-id.mjs";
+
+// One id per build; the browser compares it with /version.json to detect a new release.
+// `npm run build` writes the id to .build-id first (scripts/write-version.mjs), and it is
+// read back here so the page and /version.json always carry the same one.
+const buildId = existsSync(".build-id") ? readFileSync(".build-id", "utf8").trim() || freshBuildId() : freshBuildId();
 
 const nextConfig: NextConfig = {
   // Cloudflare Pages serves a finished static bundle, so there is no Node/edge server.

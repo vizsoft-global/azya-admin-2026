@@ -163,7 +163,7 @@ export const ar: Record<string, string> = {
   "Switch theme: light, navy, black": "تغيير المظهر: فاتح، كحلي، أسود",
   "Not found": "الصفحة غير موجودة",
   Admin: "مدير",
-  "A new version is ready. Save your changes and it will update.": "يتوفر إصدار جديد. احفظ تغييراتك وسيتم التحديث.",
+  "A new version is ready. It will load when you finish what you are doing.": "يتوفر إصدار جديد. سيتم تحميله عندما تنتهي مما تقوم به.",
   "New version available. Updating in {seconds}s…": "يتوفر إصدار جديد. سيتم التحديث خلال {seconds} ث…",
   "Update anyway": "التحديث على أي حال",
   "Update now": "التحديث الآن",
