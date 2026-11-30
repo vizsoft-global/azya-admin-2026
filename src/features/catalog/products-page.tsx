@@ -24,6 +24,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { tx, txKey, txLang } from "@/lib/i18n/tx";
 import { useRoleScope } from "@/lib/use-role-scope";
 import { cn } from "@/lib/utils";
+import { RequestStockButton } from "@/features/inventory/request-stock-button";
 import { approveProduct, archiveProduct, rejectProduct } from "./product-actions";
 import { RejectDialog } from "./product-editor";
 import {
@@ -593,6 +594,7 @@ function ProductPreview({
                   {tx("Approve")}
                 </Button>
               ) : null}
+              <RequestStockButton product={item} />
               <Link href={`/translation?type=product&id=${encodeURIComponent(item.id)}`} className={buttonVariants({ variant: "outline" })}>
                 <Languages /> {tx("Translations")}
               </Link>

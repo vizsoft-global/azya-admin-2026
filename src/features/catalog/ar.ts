@@ -505,4 +505,5 @@ export const ar: Record<string, string> = {
   "Automatic Arabic:": "العربية الآلية:",
   "Written English": "الإنجليزية المكتوبة",
   "Written Arabic": "العربية المكتوبة",
+  "The product is saved and starts with no stock, so it cannot be bought yet. Ask for its first pieces to be sent to the warehouse now, or cancel and do it later from the product's page.": "تم حفظ المنتج وهو يبدأ بلا مخزون، لذا لا يمكن شراؤه بعد. اطلب إرسال أولى قطعه إلى المستودع الآن، أو ألغِ وافعل ذلك لاحقًا من صفحة المنتج.",
 };

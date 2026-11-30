@@ -15,6 +15,8 @@ import { PageLoading } from "@/components/shared/page-loading";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { AddRequestDialog } from "@/features/inventory/request-dialogs";
+import { RequestStockButton } from "@/features/inventory/request-stock-button";
 import { useCompanySettings } from "@/lib/company-settings";
 import { useDocRow, useQueryRows } from "@/lib/firestore-ui";
 import { formatDate } from "@/lib/format";
@@ -376,6 +378,7 @@ export function ProductEditor({ id }: { id: string }) {
                 <p className="mt-3 border-t border-border pt-3 text-[12px] text-muted-foreground">
                   {tx("Stock record")}: <span className="font-mono" dir="ltr" lang="en">{str(inventory.row.data.inventory_id) || inventory.row.id}</span>. {tx("Stock is changed from Inventory.")}
                 </p>
+                <RequestStockButton product={row} size="sm" className="mt-3 w-full" />
               </>
             ) : (
               <p className="text-[13px] text-muted-foreground">{inventory.loading ? tx("Loading stock…") : tx("No stock record is linked to this product.")}</p>
@@ -637,6 +640,8 @@ export function ProductAddPage() {
   const [touched, setTouched] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The product just created, while the offer to request its first stock is open. */
+  const [createdId, setCreatedId] = useState<string | null>(null);
   useUnsavedChanges(touched && !busy);
 
   if (!allowed("product_add")) {
@@ -655,10 +660,11 @@ export function ProductAddPage() {
       setForm((current) => change(current));
     },
     errors,
-    disabled: busy || ownRecordBlocked,
+    disabled: busy || ownRecordBlocked || createdId !== null,
   };
 
   async function save() {
+    if (createdId) return;
     const problems = validateProductForm(form, { mode: "create", switches: lookups.switches });
     if (Object.keys(problems).length) {
       setShowErrors(true);
@@ -675,6 +681,12 @@ export function ProductAddPage() {
       const created = await createProduct({ form, designerDocId, isDesigner: scope.isDesigner });
       setTouched(false);
       toast.success(created.status === "request" ? tx("{id} was created and is waiting for approval.", { id: created.productId }) : tx("{id} was created.", { id: created.productId }));
+      // A ready-made product starts with no stock, so its first pieces are asked for straight away.
+      if (form.type === "ready" && allowed("inventory")) {
+        setCreatedId(created.id);
+        setBusy(false);
+        return;
+      }
       router.push("/products");
     } catch (err) {
       toast.error(tx("The product was not created; nothing was saved. {error}", { error: message(err) }));
@@ -685,6 +697,14 @@ export function ProductAddPage() {
   return (
     <div className="space-y-4 pb-24">
       <BusyOverlay open={busy} label={tx("Creating product…")} hint={tx("Issuing its ID and stock record.")} />
+      <AddRequestDialog
+        open={createdId !== null}
+        onOpenChange={(next) => {
+          if (!next) router.push("/products");
+        }}
+        fixedProductId={createdId ?? undefined}
+        intro={tx("The product is saved and starts with no stock, so it cannot be bought yet. Ask for its first pieces to be sent to the warehouse now, or cancel and do it later from the product's page.")}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/products" className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5 rtl:rotate-180" /> {tx("Products")}

@@ -513,4 +513,9 @@ export const ar: Record<string, string> = {
   "Nothing is low or out of stock.": "لا يوجد مخزون منخفض أو نافد.",
   "By designer": "حسب المصمم",
   "No stock records yet.": "لا توجد سجلات مخزون بعد.",
+  "That product no longer exists.": "هذا المنتج لم يعد موجودًا.",
+  "Request stock": "طلب مخزون",
+  "This product is made to order, so it keeps no stock at the warehouse.": "هذا المنتج يُصنع عند الطلب، لذا لا يُحفظ له مخزون في المستودع.",
+  "This product's stock is managed by the designer, not by Azyaa.": "مخزون هذا المنتج يديره المصمم وليس Azyaa.",
+  "This product has no product ID, so a request cannot be raised for it.": "هذا المنتج ليس له رقم منتج، لذا لا يمكن رفع طلب له.",
 };

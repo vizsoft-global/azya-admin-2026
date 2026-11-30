@@ -23,7 +23,7 @@ import { createPickup, INVENTORY, patchRequest, raiseEnquiry, raiseRequest, rece
 import { ENQUIRY_ISSUES, enquiryProblem, MAX_ENQUIRY_IMAGES } from "./enquiry";
 import { readProduct, type RequestView, type Row } from "./model";
 import { pickupBatchProblem, pickupCreatedMessage } from "./pickup";
-import { acceptPatch, archivePatch, editPatch, newRequestProblem, REQUEST_TYPE_OPTIONS, requestTitle } from "./requests";
+import { acceptPatch, archivePatch, editPatch, newRequestProblem, REQUEST_TYPE_OPTIONS, requestTitle, stockRequestProblem } from "./requests";
 import { mayAlreadyBeCounted, olderRestockNote, receiveChoiceProblem, type ReceiveChoice } from "./stock-moves";
 import { tx } from "@/lib/i18n/tx";
 
@@ -47,8 +47,12 @@ function productLoader(designerUid: string): RefLoader {
   };
 }
 
-/** Raise a restock or a return to designer. */
-export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boolean; onOpenChange: (open: boolean) => void; presetType?: string }) {
+/**
+ * Raise a restock or a return to designer. With `fixedProductId` the dialog is
+ * opened from a product's own page: the product is already chosen and cannot be
+ * changed.
+ */
+export function AddRequestDialog({ open, onOpenChange, presetType, fixedProductId, intro }: { open: boolean; onOpenChange: (open: boolean) => void; presetType?: string; fixedProductId?: string; /** Said instead of the usual description, e.g. right after the product was created. */ intro?: string }) {
   const scope = useRoleScope();
   const loader = useMemo(() => productLoader(scope.isDesigner ? scope.uid : ""), [scope.isDesigner, scope.uid]);
   const [productDocId, setProductDocId] = useState<string | null>(null);
@@ -59,6 +63,7 @@ export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boo
   const [preferredDate, setPreferredDate] = useState<Date | null>(null);
   const [notes, setNotes] = useState("");
   const [problem, setProblem] = useState("");
+  const [blocked, setBlocked] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -71,7 +76,11 @@ export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boo
     setPreferredDate(null);
     setNotes("");
     setProblem("");
-  }, [open, presetType]);
+    setBlocked("");
+    if (fixedProductId) void pick(fixedProductId);
+    // `pick` only reads `scope`, which does not change while the dialog is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, presetType, fixedProductId]);
 
   async function pick(id: string | null) {
     setProductDocId(id);
@@ -82,8 +91,15 @@ export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boo
     try {
       const { db } = getFirebase();
       const snap = await getDoc(doc(db, "products", id));
-      if (!snap.exists()) throw new Error("That product no longer exists.");
+      if (!snap.exists()) throw new Error(tx("That product no longer exists."));
       const row = { id: snap.id, data: snap.data() };
+      if (fixedProductId) {
+        const refused = stockRequestProblem(scope, row);
+        if (refused) {
+          setBlocked(refused);
+          return;
+        }
+      }
       const stockRef = row.data.product?.inventory_ref;
       const stockSnap = stockRef ? await getDoc(stockRef) : null;
       const stockData = (stockSnap?.data() ?? {}) as Record<string, unknown>;
@@ -95,6 +111,7 @@ export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boo
   }
 
   async function submit() {
+    if (blocked) return;
     const found = newRequestProblem({
       productId: product ? String(product.data.product_id ?? "") : "",
       quantity,
@@ -125,18 +142,25 @@ export function AddRequestDialog({ open, onOpenChange, presetType }: { open: boo
   }
 
   return (
-    <FormModal open={open} onOpenChange={onOpenChange} title={tx("Add request")} description={tx("Ask for stock to be sent to the warehouse, or for warehouse stock to go back to the designer.")} onSubmit={submit} submitting={saving} submitLabel={tx("Submit request")}>
-      <RefField
-        label={tx("Product")}
-        required
-        collection="products"
-        value={productDocId}
-        onChange={(value) => void pick(value)}
-        loadOptions={loader}
-        placeholder={tx("Select a product")}
-        searchPlaceholder={tx("Search by name or product ID")}
-        hint={tx("Only products whose stock is managed by Azyaa are listed.")}
-      />
+    <FormModal open={open} onOpenChange={onOpenChange} title={tx("Add request")} description={intro ?? tx("Ask for stock to be sent to the warehouse, or for warehouse stock to go back to the designer.")} onSubmit={submit} submitting={saving} submitDisabled={blocked !== ""} submitLabel={tx("Submit request")}>
+      {fixedProductId ? (
+        <Field label={tx("Product")}>
+          <p className="text-[14px] font-medium text-foreground">{product ? readProduct(product).name || String(product.data.product_id ?? "") : blocked || problem ? "—" : tx("Loading…")}</p>
+        </Field>
+      ) : (
+        <RefField
+          label={tx("Product")}
+          required
+          collection="products"
+          value={productDocId}
+          onChange={(value) => void pick(value)}
+          loadOptions={loader}
+          placeholder={tx("Select a product")}
+          searchPlaceholder={tx("Search by name or product ID")}
+          hint={tx("Only products whose stock is managed by Azyaa are listed.")}
+        />
+      )}
+      {blocked ? <p role="alert" className="rounded-lg bg-tint-warning px-3 py-2 text-[13px] text-foreground">{blocked}</p> : null}
       {product && stock ? (
         <p className="rounded-lg bg-muted px-3 py-2 text-[12px] text-muted-foreground">
           Product ID <span className="font-mono text-foreground">{String(product.data.product_id ?? "")}</span> · in hand {stock.inHand} · warehouse available for order {stock.availableForOrder}

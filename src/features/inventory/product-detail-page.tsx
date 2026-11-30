@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { INVENTORY, REQUESTS } from "./data";
 import { enquiryStageLabel } from "./enquiry";
 import { readInventory, readProduct, readRequest, type RequestView } from "./model";
+import { RequestStockButton } from "./request-stock-button";
 import { fulfillLabel, requestTitle } from "./requests";
 import { stockNumbers } from "./stock";
 import { isAdjustment } from "./stock-moves";
@@ -108,7 +109,14 @@ export function ProductDetailPage() {
 
   return (
     <div className="grid gap-4">
-      <PageHeader title={name} description={<span dir="ltr">{[view.inventoryId, view.productId, view.sku ? `SKU ${view.sku}` : ""].filter(Boolean).join(" · ")}</span>} actions={backLink} />
+      <PageHeader title={name} description={<span dir="ltr">{[view.inventoryId, view.productId, view.sku ? `SKU ${view.sku}` : ""].filter(Boolean).join(" · ")}</span>}
+        actions={
+          <>
+            <RequestStockButton product={productRow.row} />
+            {backLink}
+          </>
+        }
+      />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label={tx("Available in the app")} value={numbers.available} hint={tx("The number the app sells from. Raised by “Add to stock” on a completed restock or by a stock adjustment")} />
         <StatCard label={tx("In hand")} value={numbers.inHand} hint={tx("Total {count} with unavailable", { count: numbers.total })} />
