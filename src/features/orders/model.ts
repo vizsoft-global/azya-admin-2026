@@ -28,6 +28,8 @@ export const lineDataName = (line: Dict) => text(dict(line.product_info).name) |
 /** The product name for the screen. */
 export const lineName = (line: Dict) => text(dict(line.product_info).name) || text(line.product_id) || tx("Item");
 export const lineQty = (line: Dict) => toNumber(line.quantity) ?? 0;
+/** How many pieces an order holds: the quantities added up, a line without one counting as a single piece. */
+export const orderPieces = (order: Dict) => orderLines(order).reduce((sum, line) => sum + (lineQty(line) > 0 ? lineQty(line) : 1), 0);
 export const lineSku = (line: Dict) => text(dict(line.product_stock_info).product_sku);
 export const lineDesigner = (line: Dict) => text(line.product_designer_id);
 export const linePickup = (line: Dict) => dict(line.product_pickup_info);

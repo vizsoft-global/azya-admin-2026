@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  nameClash,
   archiveTaxonomyPatch,
   buildTaxonomyCreate,
   buildTaxonomyUpdate,
@@ -288,5 +289,17 @@ describe("translations", () => {
     expect(Object.keys(patch!).some((key) => key.includes("custome"))).toBe(false);
     // Clearing a text that only the old field holds stores an empty text in the real field, which then wins.
     expect(buildTranslationPatch({ "name.ar": "" }, base, "category", NOW)).toEqual({ "category_info_custom_translate.name.ar": "", updated_at: NOW });
+  });
+});
+
+describe("a name already in use", () => {
+  it("finds the same name whatever the capitals or spaces around it", () => {
+    expect(nameClash("black", ["White", "Black"])).toBe("Black");
+    expect(nameClash("  BLACK ", ["Black"])).toBe("Black");
+  });
+
+  it("lets a different name, and an empty one, through", () => {
+    expect(nameClash("Blackberry", ["Black"])).toBeNull();
+    expect(nameClash("", ["", "Black"])).toBeNull();
   });
 });

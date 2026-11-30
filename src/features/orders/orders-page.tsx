@@ -22,7 +22,7 @@ import {
   matchesStatus,
   orderBuckets,
   orderForScope,
-  orderLines,
+  orderPieces,
   orderSearchText,
   paymentLabel,
   productOptions,
@@ -89,7 +89,7 @@ export function OrdersPage() {
       { key: "created_at", header: tx("Placed"), className: "whitespace-nowrap", cell: (row) => formatDate(row.data.created_at, true) || "—", sortable: true, sortValue: (row) => toDate(row.data.created_at)?.getTime() ?? null, exportValue: (row) => formatDate(row.data.created_at, true) },
     ];
     if (staff) list.push({ key: "customer", header: tx("Customer"), cell: (row) => <span className="block max-w-48 truncate">{readAddress(row.data.shipping_address).name || "—"}</span>, sortable: true, sortValue: (row) => readAddress(row.data.shipping_address).name });
-    list.push({ key: "items", header: staff ? tx("Items") : tx("Your items"), className: "text-end tabular-nums", cell: (row) => orderLines(row.data).length, sortable: true, sortValue: (row) => orderLines(row.data).length });
+    list.push({ key: "items", header: staff ? tx("Items") : tx("Your items"), className: "text-end tabular-nums", cell: (row) => orderPieces(row.data), sortable: true, sortValue: (row) => orderPieces(row.data) });
     if (staff) list.push({ key: "total", header: tx("Total (KWD)"), className: "text-end whitespace-nowrap tabular-nums", cell: (row) => formatMoney(row.data.total_price) || "—", sortable: true, sortValue: (row) => toNumber(row.data.total_price) });
     list.push(
       { key: "payment", header: tx("Payment status"), cell: (row) => <PaymentBadge status={row.data.payment_status} />, sortable: true, sortValue: (row) => paymentLabel(row.data.payment_status) },

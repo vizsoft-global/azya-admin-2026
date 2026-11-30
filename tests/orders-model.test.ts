@@ -20,6 +20,7 @@ import {
   matchesStatus,
   orderBuckets,
   orderForScope,
+  orderPieces,
   orderSearchText,
   orderTotals,
   paymentLabel,
@@ -280,5 +281,16 @@ describe("what a stock call did", () => {
 describe("releasing stock", () => {
   it("offers exactly the two reasons the server understands", () => {
     expect(RELEASE_CHOICES.map((choice) => choice.value)).toEqual(["shipped", "cancelled"]);
+  });
+});
+
+describe("pieces on an order", () => {
+  it("adds up the quantities, not the number of lines", () => {
+    expect(orderPieces({ order_items: { cart_items: [{ quantity: 3 }, { quantity: 2 }] } })).toBe(5);
+  });
+
+  it("counts a line with no usable quantity as one piece", () => {
+    expect(orderPieces({ order_items: { cart_items: [{}, { quantity: 0 }, { quantity: "4" }] } })).toBe(6);
+    expect(orderPieces({})).toBe(0);
   });
 });
