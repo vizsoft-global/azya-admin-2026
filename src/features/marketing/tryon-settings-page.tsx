@@ -601,7 +601,7 @@ function TestModal({ model, onClose }: { model: Model; onClose: () => void }) {
         {failed && request ? (
           <div role="alert" className="rounded-lg bg-tint-danger px-3 py-2 text-[13px] text-destructive">
             <p className="font-medium">{errorText(request.error_code) || tx("The test failed.")}</p>
-            {request.error ? <p dir="auto" className="mt-1 text-[12px] break-words opacity-80">{request.error}</p> : null}
+            {request.error_detail || request.error ? <p dir="auto" className="mt-1 text-[12px] break-words opacity-80">{request.error_detail || request.error}</p> : null}
           </div>
         ) : null}
         {state === "done" && request?.status === "completed" ? (

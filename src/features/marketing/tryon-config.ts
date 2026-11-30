@@ -82,6 +82,8 @@ export type Request = {
   credits_charged: number;
   credits_refunded: number;
   error: string;
+  /** What the provider itself said about a failure. Only `get_request` returns it; "" otherwise. */
+  error_detail: string;
   error_code: string;
   duration_ms: number | null;
   /** Download URL of the finished picture, "" until there is one. */
@@ -185,8 +187,10 @@ export function readRequest(value: unknown): Request {
     provider_id: str(raw.provider_id),
     attempt: num(raw.attempt),
     credits_charged: num(raw.credits_charged),
-    credits_refunded: num(raw.credits_refunded),
+    // The back office answers yes or no: a refund always gives back everything that was taken.
+    credits_refunded: raw.credits_refunded === true ? num(raw.credits_charged) : num(raw.credits_refunded),
     error: str(raw.error),
+    error_detail: str(raw.error_detail),
     error_code: str(raw.error_code),
     duration_ms: typeof raw.duration_ms === "number" && Number.isFinite(raw.duration_ms) ? raw.duration_ms : null,
     result: str(raw.result),
@@ -371,7 +375,7 @@ export type ModelDraft = {
 };
 
 export const TIMEOUT_MIN = 10;
-export const TIMEOUT_MAX = 540;
+export const TIMEOUT_MAX = 240;
 export const ATTEMPTS_MIN = 1;
 export const ATTEMPTS_MAX = 3;
 export const DAILY_CAP_MAX = 50;

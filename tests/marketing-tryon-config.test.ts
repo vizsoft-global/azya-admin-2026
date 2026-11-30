@@ -246,9 +246,9 @@ describe("model form", () => {
     for (const credit_cost of [0, 3]) expect(modelProblems({ ...good, credit_cost }).credit_cost).toBeUndefined();
   });
 
-  it("wants a time limit of 10 to 540 seconds", () => {
+  it("wants a time limit of 10 to 240 seconds", () => {
     for (const timeout_seconds of [null, 9, 541, 30.5]) expect(modelProblems({ ...good, timeout_seconds }).timeout_seconds, String(timeout_seconds)).toBeTruthy();
-    for (const timeout_seconds of [10, 540]) expect(modelProblems({ ...good, timeout_seconds }).timeout_seconds).toBeUndefined();
+    for (const timeout_seconds of [10, 240]) expect(modelProblems({ ...good, timeout_seconds }).timeout_seconds).toBeUndefined();
   });
 
   it("wants the extra options to be a JSON object", () => {
