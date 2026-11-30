@@ -5,6 +5,8 @@ import { clearIndexedDbPersistence, terminate } from "firebase/firestore";
 import { getFirebase } from "@/lib/firebase";
 import { tx } from "@/lib/i18n/tx";
 import { hasUnsavedChanges } from "@/lib/unsaved";
+import { isAuthPage, updateStep, watcherEnabled } from "@/lib/update-rules";
+import { usePathname } from "next/navigation";
 
 const CURRENT = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
 const POLL_MS = 60_000;
@@ -37,12 +39,32 @@ async function clearCaches() {
   sessionStorage.clear();
 }
 
-/** Polls for a newer deploy; clears caches and reloads, waiting while edits are unsaved. */
+/** What the person is in the middle of right now, read from the page. */
+function momentNow(seconds: number) {
+  const focused = document.activeElement as HTMLElement | null;
+  const typing = Boolean(focused && (focused.tagName === "INPUT" || focused.tagName === "TEXTAREA" || focused.isContentEditable));
+  return {
+    unsaved: hasUnsavedChanges(),
+    dialogOpen: document.querySelector('[role="dialog"], [role="alertdialog"]') !== null,
+    typing,
+    hidden: document.visibilityState === "hidden",
+    authPage: isAuthPage(window.location.pathname),
+    seconds,
+  };
+}
+
+/**
+ * Checks for a newer release and loads it, clearing caches first. It waits
+ * while someone has unsaved changes, an open dialog or is typing, and loads at
+ * once on the sign-in pages (see `update-rules.ts`).
+ */
 export function UpdateWatcher() {
   const [latest, setLatest] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(COUNTDOWN_S);
   const [blocked, setBlocked] = useState(false);
   const applying = useRef(false);
+  const pathname = usePathname();
+  const checkNow = useRef<() => void>(() => undefined);
 
   const apply = useCallback(async (target: string) => {
     if (applying.current) return;
@@ -53,7 +75,7 @@ export function UpdateWatcher() {
   }, []);
 
   useEffect(() => {
-    if (!CURRENT || CURRENT.startsWith("local-")) return;
+    if (!watcherEnabled(CURRENT, process.env.NODE_ENV)) return;
     let stopped = false;
     async function check() {
       try {
@@ -65,6 +87,7 @@ export function UpdateWatcher() {
       }
     }
     const onVisible = () => document.visibilityState === "visible" && void check();
+    checkNow.current = () => void check();
     void check();
     const timer = window.setInterval(check, POLL_MS);
     document.addEventListener("visibilitychange", onVisible);
@@ -79,24 +102,34 @@ export function UpdateWatcher() {
     };
   }, []);
 
+  // Opening another page (signing in included) is a natural moment to look for a new release.
+  useEffect(() => {
+    checkNow.current();
+  }, [pathname]);
+
+  const left = useRef(COUNTDOWN_S);
   useEffect(() => {
     if (!latest) return;
-    const tick = window.setInterval(() => {
-      if (hasUnsavedChanges()) {
+    left.current = COUNTDOWN_S;
+    const step = () => {
+      const next = updateStep(momentNow(left.current));
+      if (next === "apply") {
+        void apply(latest);
+        return;
+      }
+      if (next === "wait") {
         setBlocked(true);
+        left.current = COUNTDOWN_S;
         setSeconds(COUNTDOWN_S);
         return;
       }
       setBlocked(false);
-      if (document.visibilityState === "hidden") {
-        void apply(latest);
-        return;
-      }
-      setSeconds((cur) => {
-        if (cur <= 1) void apply(latest);
-        return Math.max(0, cur - 1);
-      });
-    }, 1000);
+      left.current -= 1;
+      setSeconds(left.current);
+    };
+    // On a sign-in page the first look already loads it, with no countdown.
+    if (isAuthPage(window.location.pathname)) step();
+    const tick = window.setInterval(step, 1000);
     return () => window.clearInterval(tick);
   }, [latest, apply]);
 
@@ -107,7 +140,7 @@ export function UpdateWatcher() {
       <div role="status" className="flex items-center gap-3 rounded-full bg-foreground py-2 ps-4 pe-2 text-[13px] text-background shadow-lg">
         <span>
           {blocked
-            ? tx("A new version is ready. Save your changes and it will update.")
+            ? tx("A new version is ready. It will load when you finish what you are doing.")
             : tx("New version available. Updating in {seconds}s…", { seconds })}
         </span>
         <button
