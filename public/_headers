@@ -1,0 +1,14 @@
+# Read by Cloudflare Pages. A path, then the headers sent with it.
+#
+# Files under /_next/static/ are named after their contents, so a new release
+# always asks for new names: a browser may keep these for a year and never ask again.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The panel compares this file with its own build to notice a new release
+# (src/components/update-watcher.tsx), so it must never be served from a cache.
+/version.json
+  Cache-Control: no-store
+
+# The pages themselves get no rule here: Cloudflare's default makes the browser
+# check them on every visit, which is what lets a new release show up.
