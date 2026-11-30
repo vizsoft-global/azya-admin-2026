@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,6 +11,7 @@ import { countedNoun, nounText } from "@/lib/i18n/nouns";
 import { englishFor, tx, txLang } from "@/lib/i18n/tx";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "./empty-state";
+import { pinnedColumnKey } from "./table-pin";
 
 export type Column<T> = {
   /** Unique within the table. */
@@ -27,6 +28,11 @@ export type Column<T> = {
   sortValue?: (row: T) => string | number | null | undefined;
   /** Plain value for the CSV export. Falls back to `sortValue`; a column with neither is left out of the export. */
   exportValue?: (row: T) => CsvCell;
+  /**
+   * Keeps this column in view at the end edge while a wide table scrolls sideways. Only the last
+   * column can be kept, and one with no heading (a row's buttons) is kept without asking; `false` refuses.
+   */
+  pin?: "end" | false;
 };
 
 export type SortState = { key: string; dir: "asc" | "desc" };
@@ -238,6 +244,24 @@ export function DataTable<T extends { id: string }>({
   const showBar = (searchable && !hideSearch) || Boolean(toolbar) || showExport;
   const pad = fit ? "px-2.5" : "px-4";
 
+  // A table wider than its card scrolls sideways. Its button column then stays in view, with a soft
+  // edge to show that more lies under it. A table that fits is left exactly as it was.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  const pinnedKey = pinnedColumnKey(columns, Boolean(fit));
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !pinnedKey) return;
+    const measure = () => setOverflowing(box.scrollWidth > box.clientWidth + 1);
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(box);
+    if (box.firstElementChild) watcher.observe(box.firstElementChild);
+    return () => watcher.disconnect();
+  }, [pinnedKey, rows.length, columns.length]);
+  const pinned = (key: string) => overflowing && key === pinnedKey;
+  const PIN = "sticky end-0 z-[1] ltr:shadow-[-12px_0_12px_-12px_rgb(0_0_0/0.18)] rtl:shadow-[12px_0_12px_-12px_rgb(0_0_0/0.18)]";
+
   return (
     <div className={cn("min-w-0 rounded-[14px] bg-card", className)}>
       {showBar ? (
@@ -273,7 +297,7 @@ export function DataTable<T extends { id: string }>({
         </p>
       ) : null}
 
-      <div className={cn(fit ? "overflow-x-clip" : "overflow-x-auto")}>
+      <div ref={scroller} className={cn(fit ? "overflow-x-clip" : "overflow-x-auto")}>
         <table className={cn("w-full text-start text-[13px]", fit && "table-fixed")}>
           {fit ? (
             <colgroup>
@@ -302,7 +326,7 @@ export function DataTable<T extends { id: string }>({
                   <th
                     key={col.key}
                     aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("bg-card py-2 text-start font-medium whitespace-nowrap", pad, fit && "overflow-hidden", col.className)}
+                    className={cn("bg-card py-2 text-start font-medium whitespace-nowrap", pad, fit && "overflow-hidden", col.className, pinned(col.key) && PIN)}
                   >
                     {canSort ? (
                       <button
@@ -367,7 +391,7 @@ export function DataTable<T extends { id: string }>({
                     if (onRowClick && event.key === "Enter" && event.target === event.currentTarget) onRowClick(row);
                   }}
                   className={cn(
-                    "border-t border-border outline-none",
+                    "group border-t border-border outline-none",
                     onRowClick && "cursor-pointer hover:bg-muted focus-visible:bg-muted",
                     (selected.has(row.id) || activeRowId === row.id) && "bg-tint-info",
                   )}
@@ -378,7 +402,17 @@ export function DataTable<T extends { id: string }>({
                     </td>
                   ) : null}
                   {columns.map((col) => (
-                    <td key={col.key} className={cn("py-3 align-middle", pad, fit && "overflow-hidden", col.className)}>
+                    <td
+                      key={col.key}
+                      className={cn(
+                        "py-3 align-middle",
+                        pad,
+                        fit && "overflow-hidden",
+                        col.className,
+                        // A kept column needs a solid background of the row's own colour, or the cells sliding under it show through.
+                        pinned(col.key) && cn(PIN, "bg-card", onRowClick && "group-hover:bg-muted group-focus-visible:bg-muted", (selected.has(row.id) || activeRowId === row.id) && "bg-[image:linear-gradient(var(--tint-info),var(--tint-info))]"),
+                      )}
+                    >
                       {col.cell(row)}
                     </td>
                   ))}

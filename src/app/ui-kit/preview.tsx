@@ -238,6 +238,20 @@ const orderColumns: Column<Row>[] = [
   numberColumn("item_count", "Items"),
   moneyColumn("total_price", "Total"),
   dateColumn("created_at", "Placed", { withTime: true }),
+  // A row's buttons: on a narrow window this column stays in view while the others scroll under it.
+  {
+    key: "actions",
+    header: "",
+    className: "whitespace-nowrap",
+    cell: () => (
+      <span className="flex gap-2">
+        <Button size="sm">Approve</Button>
+        <Button size="sm" variant="destructive">
+          Reject
+        </Button>
+      </span>
+    ),
+  },
 ];
 
 function TableSection({ headerSearch }: { headerSearch: string }) {
