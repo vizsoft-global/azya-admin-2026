@@ -23,7 +23,7 @@ import { createPickup, INVENTORY, patchRequest, raiseEnquiry, raiseRequest, rece
 import { ENQUIRY_ISSUES, enquiryProblem, MAX_ENQUIRY_IMAGES } from "./enquiry";
 import { readProduct, type RequestView, type Row } from "./model";
 import { pickupBatchProblem, pickupCreatedMessage } from "./pickup";
-import { acceptPatch, archivePatch, editPatch, newRequestProblem, REQUEST_TYPE_OPTIONS, requestTitle, stockRequestProblem } from "./requests";
+import { acceptPatch, archivePatch, editPatch, newRequestProblem, REQUEST_TYPE_OPTIONS, requestTitle, stockRequestProblem, stockTakesRequests } from "./requests";
 import { mayAlreadyBeCounted, olderRestockNote, receiveChoiceProblem, type ReceiveChoice } from "./stock-moves";
 import { tx } from "@/lib/i18n/tx";
 
@@ -33,15 +33,21 @@ const today = () => {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
 
-/** Products a request can be raised for: stock managed by Azyaa, and for a designer only their own. */
+/**
+ * Products a request can be raised for: stock managed by Azyaa, and for a
+ * designer only their own. Who manages the stock is read from the stock
+ * records, because most product records do not say.
+ */
 function productLoader(designerUid: string): RefLoader {
   return async () => {
     const { db } = getFirebase();
-    const filter = designerUid ? where("product_authorizer.product_designer_id", "==", designerUid) : where("product.is_preferred_vendor", "==", true);
-    const snap = await getDocs(query(collection(db, "products"), filter, limit(500)));
+    const own = designerUid ? [where("designer_uid", "==", designerUid)] : [];
+    const ownProducts = designerUid ? [where("product_authorizer.product_designer_id", "==", designerUid)] : [];
+    const [stockSnap, snap] = await Promise.all([getDocs(query(collection(db, INVENTORY), ...own, limit(1000))), getDocs(query(collection(db, "products"), ...ownProducts, limit(1000)))]);
+    const managed = new Set(stockSnap.docs.filter((item) => stockTakesRequests(item.data())).map((item) => item.id));
     return snap.docs
       .map((item) => readProduct({ id: item.id, data: item.data() }))
-      .filter((product) => product.isPreferredVendor && product.productId)
+      .filter((product) => product.productId && managed.has(product.inventoryDocId))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((product) => ({ value: product.id, label: product.name || product.productId, sublabel: product.productId, keywords: `${product.productId} ${product.nameAr}` }));
   };
@@ -87,22 +93,21 @@ export function AddRequestDialog({ open, onOpenChange, presetType, fixedProductI
     setProduct(null);
     setStock(null);
     setProblem("");
+    setBlocked("");
     if (!id) return;
     try {
       const { db } = getFirebase();
       const snap = await getDoc(doc(db, "products", id));
       if (!snap.exists()) throw new Error(tx("That product no longer exists."));
       const row = { id: snap.id, data: snap.data() };
-      if (fixedProductId) {
-        const refused = stockRequestProblem(scope, row);
-        if (refused) {
-          setBlocked(refused);
-          return;
-        }
-      }
       const stockRef = row.data.product?.inventory_ref;
       const stockSnap = stockRef ? await getDoc(stockRef) : null;
       const stockData = (stockSnap?.data() ?? {}) as Record<string, unknown>;
+      const refused = stockRequestProblem(scope, row, stockSnap?.exists() ? stockData : null);
+      if (refused) {
+        setBlocked(refused);
+        return;
+      }
       setProduct(row);
       setStock({ inHand: Math.trunc(toNumber(stockData.stock_on_hand) ?? 0), availableForOrder: Math.trunc(toNumber(stockData.available_for_order) ?? 0) });
     } catch (error) {

@@ -149,20 +149,30 @@ export function newRequestProblem(input: NewRequestInput): string | null {
   return null;
 }
 
+/** A stock record a request can be raised on: managed by Azyaa and not made to order. */
+export function stockTakesRequests(stock: Record<string, unknown>) {
+  return stock.is_preferred_vendor === true && stock.product_type !== "custom";
+}
+
 /**
- * Why a stock request cannot be raised for this product, or null. The same
- * limits as the product list of "Add request" (stock managed by Azyaa, a
- * designer only for their own), plus what that list never shows: a
- * made-to-order product, which keeps no stock at the warehouse.
+ * Why a stock request cannot be raised for this product, or null: a designer
+ * only for their own, never a made-to-order product (it keeps no stock at the
+ * warehouse), and only stock that Azyaa manages.
+ *
+ * Who manages the stock is read from the stock record (`inventory`), which
+ * always says. Most product records carry no such flag, so theirs is ignored.
+ * Pass `stock` as the stock record's data, `null` when the record is missing,
+ * or leave it out while it has not been read: that question then stays open.
  */
-export function stockRequestProblem(scope: RoleScope, row: Row | null): string | null {
+export function stockRequestProblem(scope: RoleScope, row: Row | null, stock?: Record<string, unknown> | null): string | null {
   if (!row) return tx("That product no longer exists.");
   const product = readProduct(row);
   if (!ownedInScope(scope, product.designerUid)) return tx("This product belongs to another designer.");
-  if ((row.data.product as { product_type?: unknown } | undefined)?.product_type === "custom") return tx("This product is made to order, so it keeps no stock at the warehouse.");
-  if (!product.isPreferredVendor) return tx("This product's stock is managed by the designer, not by Azyaa.");
+  const custom = (row.data.product as { product_type?: unknown } | undefined)?.product_type === "custom" || stock?.product_type === "custom";
+  if (custom) return tx("This product is made to order, so it keeps no stock at the warehouse.");
   if (!product.productId) return tx("This product has no product ID, so a request cannot be raised for it.");
-  if (!product.inventoryRef) return tx("This product has no stock record, so a request cannot be raised for it. Open the product and save it first.");
+  if (!product.inventoryRef || stock === null) return tx("This product has no stock record, so a request cannot be raised for it. Open the product and save it first.");
+  if (stock && stock.is_preferred_vendor !== true) return tx("This product's stock is managed by the designer, not by Azyaa.");
   return null;
 }
 

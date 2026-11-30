@@ -378,7 +378,7 @@ export function ProductEditor({ id }: { id: string }) {
                 <p className="mt-3 border-t border-border pt-3 text-[12px] text-muted-foreground">
                   {tx("Stock record")}: <span className="font-mono" dir="ltr" lang="en">{str(inventory.row.data.inventory_id) || inventory.row.id}</span>. {tx("Stock is changed from Inventory.")}
                 </p>
-                <RequestStockButton product={row} size="sm" className="mt-3 w-full" />
+                <RequestStockButton product={row} stock={inventory.row} size="sm" className="mt-3 w-full" />
               </>
             ) : (
               <p className="text-[13px] text-muted-foreground">{inventory.loading ? tx("Loading stock…") : tx("No stock record is linked to this product.")}</p>
