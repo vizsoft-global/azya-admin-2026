@@ -112,7 +112,7 @@ export function ProductDetailPage() {
       <PageHeader title={name} description={<span dir="ltr">{[view.inventoryId, view.productId, view.sku ? `SKU ${view.sku}` : ""].filter(Boolean).join(" · ")}</span>}
         actions={
           <>
-            <RequestStockButton product={productRow.row} />
+            <RequestStockButton product={productRow.row} stock={stock.row} />
             {backLink}
           </>
         }
