@@ -283,7 +283,7 @@ export function SelectField({
   const shown = value && !known ? [{ value, label: value }, ...options] : options;
   return (
     <Field {...field} htmlFor={id}>
-      <Select value={value || undefined} onValueChange={(next) => onChange(next === NONE ? "" : next)} disabled={field.disabled}>
+      <Select value={value} onValueChange={(next) => onChange(next === NONE ? "" : next)} disabled={field.disabled}>
         <SelectTrigger id={id} className="w-full bg-card" aria-invalid={Boolean(field.error) || undefined} aria-describedby={describedBy(id, field)}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>

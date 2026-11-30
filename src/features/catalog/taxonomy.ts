@@ -346,6 +346,13 @@ export function firstFreeId(counter: number, used: Iterable<string>): number {
 }
 
 /** Ids carried by more than one record, for a warning on the list. */
+/** The name among `others` that is the same as `name` apart from capitals and outer spaces ("black" and "Black"), or null. */
+export function nameClash(name: string, others: string[]): string | null {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  return others.find((other) => other.trim().toLowerCase() === wanted) ?? null;
+}
+
 export function duplicateIds(ids: string[]): string[] {
   const seen = new Set<string>();
   const twice = new Set<string>();

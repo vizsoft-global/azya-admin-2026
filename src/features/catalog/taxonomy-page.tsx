@@ -41,6 +41,7 @@ import {
   taxonomySerial,
   TAXONOMY_STATUSES,
   termsOfAttribute,
+  nameClash,
   validateTaxonomyForm,
   type TaxonomyErrors,
   type TaxonomyForm,
@@ -367,12 +368,12 @@ function TaxonomyList({ kind, attribute }: { kind: TaxonomyKind; attribute?: Row
         }
       />
 
-      {editing ? <TaxonomyDialog key={editing.row?.id ?? "new"} kind={kind} row={editing.row} attribute={attribute} usedIds={usedIds} onClose={() => setEditing(null)} /> : null}
+      {editing ? <TaxonomyDialog key={editing.row?.id ?? "new"} kind={kind} row={editing.row} attribute={attribute} usedIds={usedIds} otherNames={scoped.filter((item) => item.id !== editing.row?.id && str(item.data.status) !== "archived").map((item) => taxonomyName(item.data, kind))} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
 
-function TaxonomyDialog({ kind, row, attribute, usedIds, onClose }: { kind: TaxonomyKind; row: Row | null; attribute?: Row; usedIds: string[]; onClose: () => void }) {
+function TaxonomyDialog({ kind, row, attribute, usedIds, otherNames, onClose }: { kind: TaxonomyKind; row: Row | null; attribute?: Row; usedIds: string[]; /** Names of the other records in the same list, to refuse a second "black" beside "Black". */ otherNames: string[]; onClose: () => void }) {
   const cfg = TAXONOMY[kind];
   const text = TAXONOMY_TEXT[kind];
   const base = useMemo(() => (row ? taxonomyFormFrom(row.data, kind) : emptyTaxonomyForm()), [row, kind]);
@@ -380,12 +381,17 @@ function TaxonomyDialog({ kind, row, attribute, usedIds, onClose }: { kind: Taxo
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
-  const errors: TaxonomyErrors = showErrors ? validateTaxonomyForm(form, kind) : {};
+  const clash = nameClash(form.name, otherNames);
+  const check = (): TaxonomyErrors => {
+    const found = validateTaxonomyForm(form, kind);
+    return clash && !found.name ? { ...found, name: tx("“{name}” already exists in this list. Use that one, or choose another name.", { name: clash }) } : found;
+  };
+  const errors: TaxonomyErrors = showErrors ? check() : {};
   const set = <K extends keyof TaxonomyForm>(key: K) => (value: TaxonomyForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const statusOptions = TAXONOMY_STATUSES.filter((status) => status !== "archived" || base.status === "archived").map((value) => ({ value, label: tx(cap(value)) }));
 
   async function submit() {
-    if (Object.keys(validateTaxonomyForm(form, kind)).length) {
+    if (Object.keys(check()).length) {
       setShowErrors(true);
       return;
     }

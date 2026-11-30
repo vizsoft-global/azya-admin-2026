@@ -231,7 +231,6 @@ function SendNotification() {
                 ) : null}
               </div>
             </Field>
-            <TextField label={tx("Page to open on tap")} value={tx("Home")} onChange={() => undefined} disabled hint={tx("Fixed for now: the app does not yet read the page sent with a notification, so a tap always opens the home page.")} />
             <Button onClick={() => void send()} disabled={sending} className="w-full" size="lg">
               {sending ? <Spinner size="sm" className="text-current" /> : <Send className="rtl:-scale-x-100" />}
               {sending && progress ? tx("Sending… {done} of {total}", { done: progress.done.toLocaleString("en-US"), total: progress.total.toLocaleString("en-US") }) : tx("Send notification")}
