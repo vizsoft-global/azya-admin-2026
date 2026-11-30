@@ -105,7 +105,7 @@ export const secondaryNav: NavSection[] = [
     icon: ImageIcon,
     children: [
       { label: "Library", tabs: ["media"], hidden: ["media-pictures"] },
-      { label: "Virtual try-on", tabs: ["tryon"] },
+      { label: "Virtual try-on", tabs: ["tryon", "tryon-settings", "tryon-requests"] },
     ],
   },
   { label: "Translation", icon: Languages, tabs: ["translation"] },

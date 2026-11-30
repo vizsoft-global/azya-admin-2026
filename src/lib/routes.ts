@@ -101,6 +101,8 @@ export const adminRoutes: AdminRoute[] = [
   { path: "media", flutterName: "Media", title: "Media", group: "Media", permission: "media", view: "media" },
   { path: "media-pictures", flutterName: "Media pictures", title: "Pictures", group: "Media", permission: "media", view: "media" },
   { path: "tryon", flutterName: "TryOn", title: "Virtual try-on", group: "Media", permission: "tryon", view: "collection" },
+  { path: "tryon-settings", flutterName: "TryOnSettings", title: "Try-on settings", group: "Media", permission: "tryon", view: "collection" },
+  { path: "tryon-requests", flutterName: "TryOnRequests", title: "Try-on requests", group: "Media", permission: "tryon", view: "collection" },
 
   { path: "send-notification", flutterName: "Send-Notification", title: "Send notification", group: "Comms", permission: "notification", view: "notifications" },
   { path: "notifications", flutterName: "Notifications", title: "My notifications", group: "Comms", view: "collection" },

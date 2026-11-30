@@ -13,6 +13,8 @@ const MyNotificationsPage = lazyPage(() => import("./my-notifications-page").the
 const SendNotificationPage = lazyPage(() => import("./send-notification-page").then((m) => m.SendNotificationPage));
 const LocationPage = lazyPage(() => import("./settings-page").then((m) => m.LocationPage));
 const SettingsPage = lazyPage(() => import("./settings-page").then((m) => m.SettingsPage));
+const TryOnRequestsPage = lazyPage(() => import("./tryon-requests-page").then((m) => m.TryOnRequestsPage));
+const TryOnSettingsPage = lazyPage(() => import("./tryon-settings-page").then((m) => m.TryOnSettingsPage));
 const TryOnPage = lazyPage(() => import("./tryon-page").then((m) => m.TryOnPage));
 
 // The marketing team owns this folder (coupons, promotions, loyalty, notifications, banners, media): add `"route-path": YourPage` entries here to put a page on a route; no shared file needs to change.
@@ -29,6 +31,8 @@ export const pages: Record<string, ComponentType> = {
   "media": MediaPage,
   "media-pictures": MediaPage,
   "tryon": TryOnPage,
+  "tryon-settings": TryOnSettingsPage,
+  "tryon-requests": TryOnRequestsPage,
   "loyalty": MembershipPlansPage,
   "members": MembersPage,
   "notifications": MyNotificationsPage,
