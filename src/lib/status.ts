@@ -22,6 +22,7 @@ const TONES: Record<string, StatusTone> = {
   complete: "success",
   resolved: "success",
   pending: "warning",
+  initialization: "warning",
   request: "warning",
   requested: "warning",
   waiting: "warning",

@@ -288,6 +288,7 @@ export const ar: Record<string, string> = {
   "status:Complete": "مكتمل",
   "status:Resolved": "تم الحل",
   "status:Pending": "قيد الانتظار",
+  "status:Initialization": "قيد الإنشاء",
   "status:Request": "طلب جديد",
   "status:Requested": "تم الطلب",
   "status:Waiting": "بالانتظار",
