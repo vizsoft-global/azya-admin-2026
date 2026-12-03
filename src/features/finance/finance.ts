@@ -152,6 +152,9 @@ export function toOrderFacts(id: string, data: Record<string, unknown>): OrderFa
   };
 }
 
+/** How many pieces a set of order lines holds, a line without a quantity counting as one: the same count the orders list shows. */
+export const piecesOf = (lines: { quantity: number }[]) => lines.reduce((sum, line) => sum + (line.quantity > 0 ? line.quantity : 1), 0);
+
 export const isPaid = (order: OrderFacts) => order.paymentStatus === PAID_PAYMENT_STATUS;
 export const isCompleted = (order: OrderFacts) => order.orderStatus === COMPLETED_ORDER_STATUS;
 

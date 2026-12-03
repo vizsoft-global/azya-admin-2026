@@ -137,6 +137,7 @@ export function failureKey(reason: string) {
   if (/no valid fcm token/i.test(reason)) return txKey("No device registered for notifications");
   if (/user not found/i.test(reason)) return txKey("Account not found");
   if (/not.registered|unregistered/i.test(reason)) return txKey("The app was removed from the device");
+  if (/apns/i.test(reason)) return txKey("Apple's notification service refused the request");
   return reason;
 }
 

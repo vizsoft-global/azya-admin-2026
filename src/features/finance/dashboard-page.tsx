@@ -13,18 +13,19 @@ import { formatDate } from "@/lib/format";
 import { tx, txKey } from "@/lib/i18n/tx";
 import { useCount, useOrders } from "./data";
 import {
-  PAID_RULE_TEXT,
   isCompleted,
   isPaid,
   lineIsDesigners,
+  type OrderFacts,
   ordersInRange,
+  PAID_RULE_TEXT,
+  piecesOf,
   presetRange,
   previousRange,
   revenueByPeriod,
   revenueTotals,
   round3,
   summariseDesigner,
-  type OrderFacts,
 } from "./finance";
 import { LoadError, LoadedLine, Ltr, Money, Notice, Panel, TableSection, changeVsPrevious, num } from "./parts";
 
@@ -62,7 +63,7 @@ function StaffDashboard({ orders, loading, current, previous, showMoney, footer 
   const now = useMemo(() => revenueTotals(ordersInRange(orders, current)), [orders, current]);
   const before = useMemo(() => revenueTotals(ordersInRange(orders, previous)), [orders, previous]);
   const days = useMemo(() => revenueByPeriod(ordersInRange(orders, current), "day", current), [orders, current]);
-  const recent = useMemo<OrderRow[]>(() => orders.slice(0, 10).map((order) => ({ ...order, ownItems: order.lines.length, ownValue: order.total })), [orders]);
+  const recent = useMemo<OrderRow[]>(() => orders.slice(0, 10).map((order) => ({ ...order, ownItems: piecesOf(order.lines), ownValue: order.total })), [orders]);
   const first = loading && !orders.length;
 
   return (
@@ -118,7 +119,7 @@ function DesignerDashboard({ orders, loading, current, previous, footer }: ViewP
       orders
         .map((order) => {
           const lines = order.lines.filter((item) => lineIsDesigners(item, me));
-          return { ...order, lines, ownItems: lines.reduce((sum, item) => sum + item.quantity, 0), ownValue: round3(lines.reduce((sum, item) => sum + item.amount, 0)) };
+          return { ...order, lines, ownItems: piecesOf(lines), ownValue: round3(lines.reduce((sum, item) => sum + item.amount, 0)) };
         })
         .filter((order) => order.lines.length > 0),
     [orders, me],
