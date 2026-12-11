@@ -239,7 +239,7 @@ export function UiWordsTab({
               "Every fixed text of this panel. A change shows across the panel for everyone from the next screen they open. Leave a box empty to keep the built-in text.",
             )
           : tx(
-              "Every fixed text of the customer app. Changes are saved for the app to read; the app does not read them yet, so customers keep seeing the built-in text until the app is updated to fetch them.",
+              "Every fixed text of the customer app. App version 1.8.6 and later show a change from the next screen the customer opens; older versions keep the built-in text.",
             )}
         {surface === "app" && app
           ? " " +
