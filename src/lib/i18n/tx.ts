@@ -1,5 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import { dictionary } from "./dictionary";
+import { currentWordOverrides, wordOverride } from "./overrides";
 
 /**
  * The panel is written in English. `tx("Save")` returns the Arabic for that exact
@@ -29,6 +30,9 @@ export function fill(text: string, vars?: Record<string, string | number>) {
 }
 
 export function translate(lang: Lang, text: string, vars?: Record<string, string | number>) {
+  // A word the office rewrote on the Translations page wins over the built-in text.
+  const own = wordOverride(text, lang);
+  if (own) return fill(own, vars);
   const found = lang === "ar" ? dictionary[text] : undefined;
   return fill(found || text, vars);
 }
@@ -45,6 +49,8 @@ export function tx(text: string, vars?: Record<string, string | number>) {
  * has its own check in `tests/i18n-shared.test.ts`.
  */
 export function txIn(context: string, text: string, vars?: Record<string, string | number>) {
+  const own = wordOverride(`${context}:${text}`, current);
+  if (own) return fill(own, vars);
   const found = current === "ar" ? dictionary[`${context}:${text}`] : undefined;
   return found ? fill(found, vars) : translate(current, text, vars);
 }
@@ -67,6 +73,9 @@ let reverse: Map<string, string> | null = null;
  * Where two English texts share one Arabic text, the shorter English one is used.
  */
 export function englishFor(text: string): string {
+  for (const [english, own] of Object.entries(currentWordOverrides())) {
+    if (own.ar?.trim() === text && !/^[a-z-]+:/.test(english)) return english;
+  }
   if (!reverse) {
     reverse = new Map();
     for (const [english, arabic] of Object.entries(dictionary)) {
