@@ -9,6 +9,7 @@ import { Toaster } from "./ui/sonner";
 import { TooltipProvider } from "./ui/tooltip";
 import { UpdateWatcher } from "./update-watcher";
 import { setTxLang } from "@/lib/i18n/tx";
+import { useWordOverrides } from "@/components/word-overrides";
 
 /** Everything mounted once around the whole app: theme, auth, text direction, tooltips, confirmations, toasts, update watcher. */
 export function Providers({ children }: { children: ReactNode }) {
@@ -33,6 +34,7 @@ export function Providers({ children }: { children: ReactNode }) {
 function Directional({ children }: { children: ReactNode }) {
   const { lang } = useAuth();
   const dir = lang === "ar" ? "rtl" : "ltr";
+  useWordOverrides();
   // `tx()` reads the language from a module value, so it is set before anything below renders,
   // and the page tree is re-mounted on a language change so every label is rebuilt.
   setTxLang(lang);

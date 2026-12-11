@@ -20,6 +20,8 @@ import { tx } from "@/lib/i18n/tx";
 import { useUnsavedChanges } from "@/lib/unsaved";
 import { useRoleScope } from "@/lib/use-role-scope";
 import { productInScope } from "./product-list";
+import { isWordTab, type WordTab } from "./ui-words";
+import { UiWordsTab } from "./ui-words-tab";
 import { str } from "./product-model";
 import {
   automaticText,
@@ -48,8 +50,11 @@ export function TranslationPage() {
   const scope = useRoleScope();
   const { lang } = useAuth();
   const typeParam = params.get("type");
+  // The interface-word tabs are for the office: a designer edits only their own products' texts.
+  const wordTab: WordTab | null = isWordTab(typeParam) && !scope.isDesigner ? typeParam : null;
   const type: TranslationType = isTranslationType(typeParam) ? typeParam : "product";
-  const openId = params.get("id");
+  // A word-tab link opened by a designer must not look its id up as a product.
+  const openId = isWordTab(typeParam) && !wordTab ? null : params.get("id");
   const cfg = TRANSLATION_TYPES[type];
   const text = TRANSLATION_TEXT[type];
   const [term, setTerm] = useState("");
@@ -60,8 +65,8 @@ export function TranslationPage() {
       : scope.isDesigner
         ? { where: [["product_authorizer.product_designer_id", "==", scope.uid]], limit: 300, enabled: scope.uid !== "" }
         : { orderBy: ["created_at", "desc"], limit: 100 };
-  const list = useQueryRows(cfg.collection, query);
-  const opened = useDocRow(cfg.collection, openId);
+  const list = useQueryRows(cfg.collection, wordTab ? { ...query, enabled: false } : query);
+  const opened = useDocRow(cfg.collection, wordTab ? null : openId);
 
   const rows = useMemo(() => {
     const visible = type === "product" ? list.rows.filter((row) => productInScope(scope, row.data)) : list.rows.filter((row) => row.data.status !== "archived");
@@ -74,7 +79,7 @@ export function TranslationPage() {
     });
   }, [list.rows, type, scope, term, cfg.idField]);
 
-  const go = (nextType: TranslationType, id?: string) => router.replace(`/translation?type=${nextType}${id ? `&id=${encodeURIComponent(id)}` : ""}`);
+  const go = (nextType: TranslationType | WordTab, id?: string) => router.replace(`/translation?type=${nextType}${id ? `&id=${encodeURIComponent(id)}` : ""}`);
 
   const mark = (on: boolean) =>
     on ? (
@@ -131,19 +136,32 @@ export function TranslationPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        description={tx("Customers see the written translation when there is one, otherwise the automatic one. Only written translations are edited here.")}
-        center={<HeaderSearch value={term} onChange={setTerm} placeholder={tx(text.search)} />}
+        description={
+          wordTab
+            ? tx("The fixed words of the panel and the app: menus, buttons, messages. Change the English or the Arabic people see.")
+            : tx("Customers see the written translation when there is one, otherwise the automatic one. Only written translations are edited here.")
+        }
+        center={<HeaderSearch value={term} onChange={setTerm} placeholder={wordTab ? tx("Search words") : tx(text.search)} />}
       />
-      <Tabs value={type} onValueChange={(value) => isTranslationType(value) && go(value)}>
+      <Tabs value={wordTab ?? type} onValueChange={(value) => (isTranslationType(value) || (isWordTab(value) && !scope.isDesigner)) && go(value)}>
         <TabsList className="max-w-full overflow-x-auto">
           {TYPE_ORDER.map((item) => (
             <TabsTrigger key={item} value={item}>
               {tx(TRANSLATION_TEXT[item].tab)}
             </TabsTrigger>
           ))}
+          {scope.isDesigner ? null : (
+            <>
+              <TabsTrigger value="panel-words">{tx("Panel words")}</TabsTrigger>
+              <TabsTrigger value="app-words">{tx("App words")}</TabsTrigger>
+            </>
+          )}
         </TabsList>
       </Tabs>
 
+      {wordTab ? <UiWordsTab key={wordTab} tab={wordTab} term={term} openId={openId} onOpen={(id) => go(wordTab, id ?? undefined)} /> : null}
+
+      {wordTab ? null : (
       <DataTable
         rows={rows}
         columns={columns}
@@ -158,8 +176,9 @@ export function TranslationPage() {
         nounPlural={tx(text.nounPlural)}
         emptyState={<EmptyState compact title={term ? tx(text.noneMatch) : tx(text.noneYet)} />}
       />
+      )}
 
-      {openId && opened.row && openedAllowed ? (
+      {wordTab ? null : openId && opened.row && openedAllowed ? (
         <TranslationEditor key={`${type}-${openId}-${lang}`} type={type} row={opened.row} onClose={() => go(type)} />
       ) : openId && !opened.loading ? (
         <p className="rounded-[14px] bg-tint-warning p-3 text-[13px] text-foreground" role="alert">

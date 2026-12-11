@@ -8,7 +8,8 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "words": "node scripts/ui-words.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.103.2",
