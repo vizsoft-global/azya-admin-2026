@@ -521,7 +521,7 @@ export const ar: Record<string, string> = {
   "Where": "المكان",
   "Changed here": "عُدّلت هنا",
   "Every fixed text of this panel. A change shows across the panel for everyone from the next screen they open. Leave a box empty to keep the built-in text.": "كل النصوص الثابتة في هذه اللوحة. يظهر أي تعديل في اللوحة لدى الجميع بدءًا من الشاشة التالية التي يفتحونها. اترك الخانة فارغة للإبقاء على النص المدمج.",
-  "Every fixed text of the customer app. Changes are saved for the app to read; the app does not read them yet, so customers keep seeing the built-in text until the app is updated to fetch them.": "كل النصوص الثابتة في تطبيق العملاء. تُحفظ التعديلات ليقرأها التطبيق؛ لكن التطبيق لا يقرأها بعد، لذا يستمر العملاء في رؤية النص المدمج حتى يُحدَّث التطبيق لجلبها.",
+  "Every fixed text of the customer app. App version 1.8.6 and later show a change from the next screen the customer opens; older versions keep the built-in text.": "كل النصوص الثابتة في تطبيق العملاء. يعرض إصدار التطبيق 1.8.6 وما بعده أي تعديل بدءًا من الشاشة التالية التي يفتحها العميل؛ أما الإصدارات الأقدم فتبقى على النص المدمج.",
   "{count} more texts are written inside the app's screens and are not in this list yet.": "هناك {count} نصًا آخر مكتوبًا داخل شاشات التطبيق وليس في هذه القائمة بعد.",
   "Everywhere": "في كل مكان",
   "Show": "عرض",
