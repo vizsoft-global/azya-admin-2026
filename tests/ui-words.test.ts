@@ -150,8 +150,9 @@ describe("words the office rewrote", () => {
   });
 
   it("can be read back to English for exports", () => {
-    setWordOverrides({ "Some new label": { ar: "تسمية جديدة" } });
+    setWordOverrides({ "Some new label": { en: "Better label", ar: "تسمية جديدة" } });
     expect(englishFor("تسمية جديدة")).toBe("Some new label");
+    expect(englishFor("Better label")).toBe("Some new label");
   });
 });
 
@@ -227,19 +228,27 @@ describe("word lists", () => {
 });
 
 describe("saving a word", () => {
-  it("writes each key with who and when, or removes it when both boxes are empty", () => {
-    expect(
-      wordWrite(["a.b", "c"], { en: " Hi ", ar: "" }, "me", "NOW", "DEL"),
-    ).toEqual({
-      entries: {
-        "a.b": { en: "Hi", ar: "", updated_at: "NOW", updated_by: "me" },
-        c: { en: "Hi", ar: "", updated_at: "NOW", updated_by: "me" },
-      },
+  it("writes the opened word whole, or removes it when both boxes are empty", () => {
+    expect(wordWrite("a.b", [], { en: "Hi", ar: "" }, { en: true, ar: false }, "uid1", "NOW", "DEL")).toEqual({
+      entries: { "a.b": { en: "Hi", ar: "" } },
       updated_at: "NOW",
+      updated_by: "uid1",
     });
-    expect(
-      wordWrite(["a"], { en: "", ar: " " }, "me", "NOW", "DEL").entries,
-    ).toEqual({ a: "DEL" });
+    expect(wordWrite("a", [], { en: "", ar: " " }, { en: true, ar: true }, "uid1", "NOW", "DEL").entries).toEqual({ a: "DEL" });
+  });
+
+  it("changes only the edited language in the other places, keeping what is written there", () => {
+    const write = wordWrite("a", ["b", "c"], { en: "Sign out", ar: "" }, { en: true, ar: false }, "uid1", "NOW", "DEL");
+    expect(write.entries).toEqual({ a: { en: "Sign out", ar: "" }, b: { en: "Sign out" }, c: { en: "Sign out" } });
+    const cleared = wordWrite("a", ["b"], { en: "", ar: "" }, { en: false, ar: true }, "uid1", "NOW", "DEL");
+    expect(cleared.entries).toEqual({ a: "DEL", b: { ar: "DEL" } });
+  });
+
+  it("keeps spaces in separators such as a comma and space", () => {
+    expect(wordWrite(", ", [], { en: "", ar: "، " }, { en: false, ar: true }, "u", "N", "D").entries).toEqual({ ", ": { en: "", ar: "، " } });
+    setWordOverrides({ ", ": { ar: "، " } });
+    setTxLang("ar");
+    expect(tx(", ")).toBe("، ");
   });
 
   it("reads stored entries and skips empty or broken ones", () => {

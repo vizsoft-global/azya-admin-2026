@@ -74,7 +74,8 @@ let reverse: Map<string, string> | null = null;
  */
 export function englishFor(text: string): string {
   for (const [english, own] of Object.entries(currentWordOverrides())) {
-    if (own.ar?.trim() === text && !/^[a-z-]+:/.test(english)) return english;
+    if (/^[a-z-]+:/.test(english)) continue;
+    if (own.ar?.trim() === text || own.en?.trim() === text) return english;
   }
   if (!reverse) {
     reverse = new Map();

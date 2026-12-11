@@ -43,7 +43,8 @@ export function wordOverride(
   key: string,
   lang: "en" | "ar",
 ): string | undefined {
-  const text = overrides[key]?.[lang]?.trim();
-  if (!text) return undefined;
+  const text = overrides[key]?.[lang];
+  // Spaces are kept as typed: some texts are separators such as ", ".
+  if (!text || !text.trim()) return undefined;
   return samePlaceholders(englishOfKey(key), text) ? text : undefined;
 }

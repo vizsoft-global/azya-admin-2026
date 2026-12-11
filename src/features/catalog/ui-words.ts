@@ -10,7 +10,7 @@
  * What the office rewrites is stored in Firestore, one record per surface:
  *   ui_translations/admin  →  read by the panel at start (src/lib/i18n/overrides.ts)
  *   ui_translations/app    →  for the app to read at start (the app does not read it yet)
- * Each record: `{ entries: { <key>: { en, ar, updated_at, updated_by } }, updated_at }`.
+ * Each record: `{ entries: { <key>: { en, ar } }, updated_at, updated_by }` (an account id).
  * Keys are the panel's English text (or "<context>:<text>"), and the app's word id.
  * An empty text means "show the built-in one".
  */
@@ -264,22 +264,30 @@ export function sameEnglish(rows: WordRow[], row: WordRow): WordRow[] {
 }
 
 /**
- * The write for `setDoc(..., { merge: true })`: the typed texts for each key, or the
- * remove marker when both are empty (back to the built-in text).
+ * The write for `setDoc(..., { merge: true })`. The opened word gets both typed texts (or is
+ * removed when both are empty: back to the built-in text). Other places with the same English
+ * get only the language(s) the person changed, so a text already written there for the other
+ * language is kept. Entries hold only `{ en, ar }`; who saved last and when is kept once per
+ * record, as an account id (the record is public, so no email).
  */
 export function wordWrite(
-  keys: string[],
+  main: string,
+  twins: string[],
   typed: { en: string; ar: string },
+  changed: { en: boolean; ar: boolean },
   who: string,
   now: unknown,
   remove: unknown,
 ) {
-  const en = typed.en.trim();
-  const ar = typed.ar.trim();
-  const value =
-    en || ar ? { en, ar, updated_at: now, updated_by: who } : remove;
-  return {
-    entries: Object.fromEntries(keys.map((key) => [key, value])),
-    updated_at: now,
-  };
+  const kept = (value: string) => (value.trim() ? value : "");
+  const en = kept(typed.en);
+  const ar = kept(typed.ar);
+  const entries: Record<string, unknown> = { [main]: en || ar ? { en, ar } : remove };
+  for (const twin of twins) {
+    const part: Record<string, unknown> = {};
+    if (changed.en) part.en = en || remove;
+    if (changed.ar) part.ar = ar || remove;
+    if (Object.keys(part).length) entries[twin] = part;
+  }
+  return { entries, updated_at: now, updated_by: who };
 }

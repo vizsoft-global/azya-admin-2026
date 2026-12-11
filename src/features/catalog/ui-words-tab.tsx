@@ -329,19 +329,20 @@ function WordEditor({
   const arProblem = placeholderProblem(row.english, ar);
   const list = placeholderList(row.english);
 
-  async function write(typed: { en: string; ar: string }) {
-    const keys = [row.id, ...(together ? twins.map((twin) => twin.id) : [])];
+  async function write(typed: { en: string; ar: string }, reset = false) {
+    // "Go back to built-in" clears only this word; the other places keep what was written there.
+    const others = reset || !together ? [] : twins.map((twin) => twin.id);
+    const keys = [row.id, ...others];
+    const fields = {
+      en: typed.en.trim() !== (entry?.en ?? "").trim(),
+      ar: typed.ar.trim() !== (entry?.ar ?? "").trim(),
+    };
     setSaving(true);
     try {
       await setDoc(
         doc(getFirebase().db, UI_WORDS_COLLECTION, surface),
-        wordWrite(
-          keys,
-          typed,
-          user?.email ?? user?.uid ?? "",
-          serverTimestamp(),
-          deleteField(),
-        ),
+        // The record is public: store the account id, never the email.
+        wordWrite(row.id, others, typed, fields, user?.uid ?? "", serverTimestamp(), deleteField()),
         { merge: true },
       );
       toast.success(
@@ -391,7 +392,7 @@ function WordEditor({
       }))
     )
       return;
-    await write({ en: "", ar: "" });
+    await write({ en: "", ar: "" }, true);
   }
 
   return (

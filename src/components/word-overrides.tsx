@@ -28,13 +28,14 @@ function readCache(): Record<string, WordOverride> | null {
  * next screen that is drawn, without reloading the panel or losing what is typed.
  */
 export function useWordOverrides() {
-  useState(() => {
-    if (typeof window === "undefined") return 0;
-    const cached = readCache();
-    if (cached) setWordOverrides(cached);
-    return 0;
-  });
+  const [, redraw] = useState(0);
   useEffect(() => {
+    // After the first draw, so the page matches the built-in HTML it was loaded with.
+    const cached = readCache();
+    if (cached) {
+      setWordOverrides(cached);
+      redraw((n) => n + 1);
+    }
     let stop = () => {};
     try {
       stop = onSnapshot(
@@ -42,6 +43,7 @@ export function useWordOverrides() {
         (snap) => {
           const next = toOverrides(readEntries(snap.data()));
           setWordOverrides(next);
+          redraw((n) => n + 1);
           try {
             window.localStorage.setItem(CACHE, JSON.stringify(next));
           } catch {
